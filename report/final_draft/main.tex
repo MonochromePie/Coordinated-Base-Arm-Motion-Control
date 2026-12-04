@@ -2184,6 +2184,7 @@ their results but not the spoken requests, so the requests are inferred from the
     \centering
     \small
     \renewcommand{\arraystretch}{1.15}
+<<<<<<< HEAD
     \begin{tabular}{c l r r r r}
         \toprule
         Call & Command & Time (s) & $x$ (m) & $y$ (m) & Heading ($^\circ$) \\
@@ -2208,6 +2209,36 @@ measured independently, so the session does not show whether the base or the rep
 wrong, and the cause, for example odometry error or a localisation correction, has not been
 determined. The pose read-back must be checked against an external measurement before base motion
 on the robot is evaluated.
+=======
+    \begin{tabular}{c l r c r r r}
+        \toprule
+        Call & Command & Time (s) & Start $(x, y)$ (m) & $x$ (m) & $y$ (m) & Heading ($^\circ$) \\
+        \midrule
+        1 & forward 0.5\,m & 8.1 & $(-0.44, 0.01)$ & 0.04 & 0.01 & 0 \\
+        2 & forward 0.5\,m & 7.9 & $(-0.40, -0.01)$ & 0.08 & $-0.01$ & 0 \\
+        \multicolumn{7}{l}{\textit{Both arms to hands\_up, home, standby and home; no base command}} \\
+        3 & turn 20$^\circ$ left & 2.4 & $(-0.08, -0.20)$ & $-0.09$ & $-0.20$ & 14 \\
+        4 & turn 20$^\circ$ right & 2.2 & $(-0.08, -0.20)$ & $-0.08$ & $-0.19$ & $-5$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{\small{The four base moves of the first agent session on the robot: the position at
+    which Nav2 logged each move starting, and the pose that \texttt{move\_relative} read back after
+    it. Times are wall-clock durations of the tool calls.}}
+    \label{tab:robot_session}
+\end{table}
+
+Read on their own, the poses that \texttt{move\_relative} returned suggest that the base did not
+move as commanded: after the second 0.5\,m forward move, the reported $x$ was only 0.04\,m greater
+than after the first. Nav2's own log of the session shows otherwise. Each forward move covered
+about 0.5\,m in the map frame, from $x=-0.44$ to 0.04\,m and from $-0.40$ to 0.08\,m, and ended
+within Nav2's 0.1\,m goal tolerance, but the second started
+0.44\,m behind the pose read after the first. Between those two calls, and again before the first
+turn, by about 0.25\,m, the base moved while no Nav2 goal was running and AMCL received no new pose
+estimate. It was therefore moved by something other than the agent, for example by joystick. The
+read-back agreed with Nav2's localisation. The distances were not measured independently, so the
+localisation itself must still be checked against an external measurement before base motion on
+the robot is evaluated.
+>>>>>>> 2e7df0b4b2b84755147bdd3ae17841852c71584c
 
 \paragraph{Preparation for whole-body tests.}
 For the commander's whole-body route, a launch file for the robot (\texttt{whole\_body\_real.launch.py})
@@ -2275,7 +2306,11 @@ The implementation and evaluation of the selected VLA models are ongoing. Furthe
             done; pick skill built and run end to end by the agent in simulation, with the base still
             during the reach; place, point and carry not built &
             Sections~\ref{sec:agent}, \ref{sec:pick}, \ref{sec:skills} \\
+<<<<<<< HEAD
         4. VLA branch & Completed Experimental design. Verification phase on simulation is in progress. & Sections~\ref{sec:vla} \\
+=======
+        4. VLA branch & \multicolumn{2}{l}{\tbcinline} \\
+>>>>>>> 2e7df0b4b2b84755147bdd3ae17841852c71584c
         5. Evaluation in simulation and on the robot & IK benchmarks (200 targets); execution benchmark
             in the empty world; commander demonstrations in a test scene and pick development runs in
             the Chulapat~14 room, in simulation; a voice-commanded agent session on the robot without
