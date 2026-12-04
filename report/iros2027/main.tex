@@ -1,0 +1,789 @@
+% ============================================================
+% IROS 2027 submission DRAFT
+% Whole-body control part of the capstone project (agent and VLA parts excluded).
+%
+% Build:  ltx report/iros2027/main.tex      (pdfLaTeX + BibTeX, same as the reports)
+%
+% Format (IROS 2026 call for papers; check again when the IROS 2027 call is published):
+%   - PaperCept ieeeconf template, US letter, 10 pt, two columns (files in this folder,
+%     from https://ras.papercept.net/conferences/support/tex.php)
+%   - at most 8 pages INCLUDING references and appendices; no paid extra pages
+%   - double-anonymous review: no author names, affiliations, robot/team names,
+%     repository or video links that identify the authors
+%   - optional video: 1 min, <= 10 MB, MP4/MPG
+%   - AI-generated text, figures or code must be disclosed in the acknowledgment
+%
+% \todo{...} marks content still to be produced; remove every one before submission.
+% ============================================================
+
+\documentclass[letterpaper, 10 pt, conference]{ieeeconf}
+
+\IEEEoverridecommandlockouts
+\overrideIEEEmargins
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\graphicspath{{figures/}}
+
+% main_named.tex defines \hidetodos before \input{main} to drop every TODO note.
+\ifdefined\hidetodos
+  \newcommand{\todo}[1]{\ignorespaces}
+\else
+  \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\fi
+\newcommand{\bq}{\mathbf{q}}
+\newcommand{\J}{\mathbf{J}}
+\newcommand{\e}{\mathbf{e}}
+\newcommand{\dq}{\Delta\mathbf{q}}
+
+\title{\LARGE \bf
+Task-Priority Whole-Body Inverse Kinematics and Synchronized\\
+Execution for a Bimanual Omnidirectional Mobile Manipulator
+}
+
+% Double-anonymous review: the submitted PDF must not name the authors.
+%   \anonymoustrue  -> "Anonymous Authors" (use for the review submission)
+%   \anonymousfalse -> real author block (camera-ready version only)
+% main_named.tex defines \showauthors before \input{main} to print the author block.
+\newif\ifanonymous
+\ifdefined\showauthors \anonymousfalse \else \anonymoustrue \fi
+
+\ifanonymous
+\author{Anonymous Authors}
+\else
+\author{Supphakorn Akkapoo$^{1}$ and Natapol Chusang$^{1}$% <-this % stops a space
+\thanks{$^{1}$Supphakorn Akkapoo and Natapol Chusang are with the Robotics and Artificial
+        Intelligence Engineering program, Faculty of Engineering, Chulalongkorn University, Bangkok,
+        Thailand.\todo{department name and e-mail addresses}}%
+}
+\fi
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+\pagestyle{empty}
+
+% ============================================================
+\begin{abstract}
+Mobile manipulators are usually operated sequentially: the base drives to a pre-computed pose and only
+then does the arm plan its grasp. This forces a separate base-placement problem and leaves the arm to
+start from whatever configuration the base stop allows. We present a whole-body inverse kinematics
+(IK) solver and execution pipeline for an 18-degree-of-freedom bimanual mobile manipulator with an
+omnidirectional base, a vertical lift and two 7-DoF arms. The solver stacks both hand tasks in a single
+damped least-squares system with per-joint and direction-dependent joint-limit damping, and treats arm
+posture and base retention as secondary tasks in the null space of the hand targets. We show
+analytically that the common alternative, a soft posture weight, has no zero-error equilibrium unless
+the targets are reachable at the rest posture, and that this becomes the dominant failure mode when two
+arms share one base. On 200 random targets, the null-space formulation reaches 86\,\% of two-hand
+pose targets while the soft-weight formulation reaches none. The IK solution is executed as one
+collision-checked whole-body trajectory by an executor that time-scales the arm trajectory to the
+tracking error of the base. In a physics simulation of the full robot, all 15 test executions
+succeeded, with the base within 2\,mm and the hands within 14\,mm of their targets. Integrated into the
+robot's grasp planner, the solver places base, lift and arm in 1.2--3.2\,ms, where the previous
+sampled base-pose planner spent 2--12\,s on IK. We identify a stalemate caused by joint saturation
+under null-space projection and resolve it with a task-only polish phase.
+\end{abstract}
+
+% ============================================================
+\section{INTRODUCTION}
+
+Mobile manipulators combine the reach of a mobile platform with the dexterity of an arm, which makes
+them attractive for grasping in homes and other unstructured environments. In the conventional
+\emph{sequential} approach, the base first moves to a pre-defined pose near the target, and the arm
+then plans and executes the grasp~\cite{suarezruiz2022}. This simplifies planning, but the base must
+stop precisely enough for the target to be within reach, the arm may start from an unfavourable
+configuration close to joint limits or singularities, and choosing the base pose becomes a
+sub-problem of its own, usually addressed with reachability maps~\cite{vahrenkamp2010}.
+\emph{Whole-body} methods instead treat base and arm as one redundant system, so that the base
+contributes to reaching the end-effector pose~\cite{suarezruiz2022,kim2022nmpc}. Learned grasp
+generators~\cite{sundermeyer2021contact,murali2026graspgen} supply candidate hand poses, but leave
+open how the robot should move to reach them.
+
+For a bimanual robot with a shared base this problem has a specific structure. The two hand tasks
+are coupled through the base columns of their Jacobians, the joint space mixes planar base
+coordinates, a prismatic lift and revolute arm joints, and the redundancy left after both hand tasks
+is large but varies with the task (from 12 spare degrees of freedom for two position targets to 2
+for two pose targets with the base locked). Formulations that work well for a single arm on a base
+can fail in this setting. In particular, a soft posture weight, the simplest way to keep the arms
+in a comfortable configuration, stalls with a residual error when the two hands need opposing base
+motions.
+
+This paper describes the whole-body control layer of such a robot, from the IK formulation to
+execution on the full robot model in simulation. Its contributions are:
+\begin{enumerate}
+  \item An analysis of soft-weighted posture regularization for differential IK with a shared base,
+        showing that its equilibria have zero task error only when the targets are reachable at the
+        rest posture, and why this is far more restrictive for two arms than for one
+        (Section~\ref{sec:soft}).
+  \item A stacked whole-body IK solver combining per-joint, direction-dependent joint-limit
+        damping~\cite{schinstock1994} with task-priority redundancy resolution~\cite{nakamura1987}
+        for arm posture and base retention, with a bound on the task leakage of the damped
+        null-space projector used (Section~\ref{sec:ik}).
+  \item A whole-body execution pipeline in which the IK goal is planned as one collision-checked
+        trajectory of base, lift and both arms, and executed by a controller that slows the arm
+        trajectory whenever the base lags its reference (Section~\ref{sec:exec}).
+  \item Integration of the solver into the robot's grasp planner, including an analysis of how
+        joint saturation stalls null-space posture control and a two-phase solve that resolves it,
+        compared against a sampled base-placement planner (Section~\ref{sec:onboard}).
+\end{enumerate}
+Task-priority control itself is classical~\cite{nakamura1987,lenarcic1998}; our aim is to show why
+it is needed, rather than optional, for a bimanual robot on a shared base, and to evaluate it
+together with whole-body execution on a full robot model.
+
+% ============================================================
+\section{RELATED WORK}
+
+\textbf{Whole-body planning for mobile manipulators.}
+Su\'arez-Ruiz et al.~\cite{suarezruiz2022} distinguish decoupled planners, which plan base and arm
+in separate stages, from whole-body planners that search the combined configuration space. Kim et
+al.~\cite{kim2022nmpc} formulate whole-body motion as nonlinear model predictive control with
+obstacle avoidance, and cuRobo~\cite{sundaralingam2023curobo} makes trajectory optimization fast
+enough for practical use through GPU parallelism. IK-RRT~\cite{vahrenkamp2010} samples goal
+configurations, including the base pose, with an IK solver during bidirectional RRT search, and
+bimanual base positions from the intersection of the two arms' inverse reachability maps.
+RAMP~\cite{vannoy2008} plans loosely coupled base and arm trajectories in real time among moving
+obstacles.
+
+\textbf{Differential IK and redundancy resolution.}
+The Jacobian pseudoinverse gives the minimum-norm step but is unstable near singularities; damped
+least squares (DLS) bounds the step at the cost of accuracy~\cite{buss2009}, and selectively damped
+least squares adapts the damping per singular direction and handles multiple end effectors in one
+stacked system~\cite{bussKim2004}. Schinstock et al.~\cite{schinstock1994} weight the damping per
+joint dynamically, which is the basis of our joint-limit handling. Nakamura et
+al.~\cite{nakamura1987} introduced task-priority redundancy resolution, in which a secondary task
+acts only in the null space of the primary one; Lenar\v{c}i\v{c}~\cite{lenarcic1998} analysed how the
+choice of projector affects the secondary task, and Maciejewski and Klein~\cite{maciejewski1985}
+used the same structure for obstacle avoidance.
+
+\textbf{Sampling-based planning.}
+RRT-Connect~\cite{kuffner2000} grows trees from start and goal and connects them greedily; it was
+designed for 7-DoF arm grasping and is the default planner in common motion-planning frameworks.
+RRT* and its many variants add asymptotic optimality, informed and narrow-passage sampling, and
+re-planning, but scaling them to high-DoF mobile manipulators remains largely
+open~\cite{hameed2025}. We use RRT-Connect unmodified to turn the IK goal into a collision-free
+whole-body trajectory.
+
+% ============================================================
+\section{SYSTEM AND KINEMATIC MODEL}
+\label{sec:model}
+
+% Anonymized: robot, team and test environment are not named for double-anonymous review.
+The robot (Fig.~\ref{fig:robot}) has a four-wheel omnidirectional base, a vertical lift and two
+7-DoF arms with parallel grippers. Its configuration is
+\begin{equation}
+  \bq = [\,x,\ y,\ \psi,\ z_l,\ \bq_L^T,\ \bq_R^T\,]^T \in \mathbb{R}^{18},
+  \label{eq:q}
+\end{equation}
+where $(x,y,\psi)$ is the planar base pose in the map frame, $z_l$ the lift height and
+$\bq_L,\bq_R\in\mathbb{R}^7$ the arm joints. The pose of hand $k\in\{L,R\}$ is
+\begin{equation}
+  {}^{W}\mathbf{T}_{E_k}(\bq) = {}^{W}\mathbf{T}_{B}(x,y,\psi)\,{}^{B}\mathbf{T}_{L}(z_l)\,
+  {}^{L}\mathbf{T}_{A_k}\,{}^{A_k}\mathbf{T}_{E_k}(\bq_k).
+  \label{eq:chain}
+\end{equation}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\columnwidth]{migration_walkie_mujoco_room.png}
+  \caption{The bimanual mobile manipulator in the physics simulation of a furnished domestic room.
+  \todo{replace with a photo of the real robot or an annotated whole-body grasp; check that nothing
+  in the image identifies the authors.}}
+  \label{fig:robot}
+\end{figure}
+
+\textbf{Jacobian.}
+Forward kinematics and Jacobians are computed from the same model the simulator runs, which is
+generated from the robot's description. The base is a planar joint, so the columns of hand $k$'s
+geometric Jacobian for the base and lift are
+\begin{equation}
+  \begin{aligned}
+  &\mathbf{J}_{v,x}=\hat{\mathbf{x}},\quad \mathbf{J}_{v,y}=\hat{\mathbf{y}},\quad
+  \mathbf{J}_{v,z_l}=\hat{\mathbf{z}},\\
+  &\mathbf{J}_{v,\psi}=\hat{\mathbf{z}}\times(\mathbf{p}_{E_k}-\mathbf{p}_B),\quad
+  \mathbf{J}_{\omega,\psi}=\hat{\mathbf{z}},\\
+  &\mathbf{J}_{\omega,x}=\mathbf{J}_{\omega,y}=\mathbf{J}_{\omega,z_l}=\mathbf{0}.
+  \end{aligned}
+  \label{eq:planar}
+\end{equation}
+Since only one arm moves each hand, the two hand Jacobians share the base and lift columns,
+\begin{equation}
+  \J_L = [\,\mathbf{B}_L\ \ \mathbf{A}_L\ \ \mathbf{0}\,],\qquad
+  \J_R = [\,\mathbf{B}_R\ \ \mathbf{0}\ \ \mathbf{A}_R\,],
+  \label{eq:blocks}
+\end{equation}
+with $\mathbf{B}_k\in\mathbb{R}^{6\times4}$ and $\mathbf{A}_k\in\mathbb{R}^{6\times7}$.
+
+\textbf{Task error.}
+For a target $(\mathbf{p}_k^{*},\mathbf{R}_k^{*})$ the error of hand $k$ is
+\begin{equation}
+  \e_k = \begin{bmatrix}\mathbf{p}_k^{*}-\mathbf{p}_k(\bq)\\
+  \beta\,\log\!\big(\mathbf{R}_k^{*}\mathbf{R}_k(\bq)^T\big)^{\vee}\end{bmatrix},
+  \label{eq:error}
+\end{equation}
+where $\log(\cdot)^{\vee}$ is the rotation vector (the short way round) and $\beta=0.5$\,m/rad
+weights orientation against position; the angular rows of $\J_k$ are scaled by the same $\beta$. The
+IK iterates $\bq_{j+1}=\bq_j+\dq$ with $\J\dq\approx\e$.
+
+% ============================================================
+\section{WHOLE-BODY INVERSE KINEMATICS}
+\label{sec:ik}
+
+\subsection{Weighted Damped Least Squares}
+
+The pseudoinverse step $\dq=\J^{\dagger}\e$ with $\J^{\dagger}=\J^T(\J\J^T)^{-1}$ grows without bound
+as $\J$ loses rank~\cite{buss2009}. DLS regularizes the step,
+$\min_{\dq}\|\e-\J\dq\|^2+\lambda^2\|\dq\|^2$, but a scalar $\lambda$ treats a metre of base motion
+like a radian of arm motion. Following~\cite{schinstock1994}, each joint receives its own damping
+$\boldsymbol{\Lambda}=\mathrm{diag}(\lambda_1^2,\dots,\lambda_n^2)$ and a limit weight
+$\mathbf{W}=\mathrm{diag}(w_i)$, $w_i\ge1$:
+\begin{equation}
+  \min_{\dq}\ \|\e-\J\dq\|^2+\dq^T\boldsymbol{\Lambda}\mathbf{W}\dq .
+  \label{eq:wdls_obj}
+\end{equation}
+Setting the gradient to zero gives the normal equations
+\begin{equation}
+  \begin{gathered}
+  \big(\J^T\J+\boldsymbol{\Lambda}\mathbf{W}\big)\dq=\J^T\e,\\
+  \dq=\J^{\#}\e,\qquad \J^{\#}=\big(\J^T\J+\boldsymbol{\Lambda}\mathbf{W}\big)^{-1}\J^T,
+  \end{gathered}
+  \label{eq:wdls}
+\end{equation}
+which reduces to standard DLS for $\boldsymbol{\Lambda}\mathbf{W}=\lambda^2\mathbf{I}$, since
+$(\J^T\J+\lambda^2\mathbf{I})^{-1}\J^T=\J^T(\J\J^T+\lambda^2\mathbf{I})^{-1}$. We use
+$\lambda=0.6$ for the base and lift and $\lambda=0.2$ for the arm joints, so that the arms do most of
+the work and the base moves when the arms need it.
+
+\subsection{Direction-Dependent Joint-Limit Damping}
+
+Hard clipping lets a joint run into its limit and stall. Instead, a joint is damped more only while it
+moves \emph{towards} the limit it is closest to in that direction. With the normalized distance
+\begin{equation}
+  d_i=\begin{cases}
+  (q_i^{\max}-q_i)/(q_i^{\max}-q_i^{\min}), & \Delta q_i\ge0,\\
+  (q_i-q_i^{\min})/(q_i^{\max}-q_i^{\min}), & \Delta q_i<0,
+  \end{cases}
+  \label{eq:dist}
+\end{equation}
+a margin $m$ (fraction of the range), a gain $g$ and a small $\varepsilon$,
+\begin{equation}
+  p_i=\mathrm{clip}\!\left(\frac{m-d_i}{m},0,1\right),\qquad
+  w_i=1+g\,\frac{p_i^2}{1-p_i+\varepsilon}.
+  \label{eq:wlim}
+\end{equation}
+Thus $w_i=1$ outside the margin or when moving away from the limit, and $w_i\to1+g/\varepsilon$ at the
+limit, which freezes the joint. Because $w_i$ depends on the sign of $\Delta q_i$, \eqref{eq:wdls} is
+solved by fixed-point refinement: first with $\mathbf{W}=\mathbf{I}$, then $n_r=2$ more times with
+$\mathbf{W}$ recomputed from the previous step. We use $m=0.15$, $g=50$.
+
+\subsection{Why a Soft Posture Weight Fails with a Shared Base}
+\label{sec:soft}
+
+With 18 joints and at most 12 task rows, the solution is not unique, and repeated DLS steps let the
+arms drift into awkward postures. The simplest remedy adds a cost on the offset
+$\boldsymbol{\delta}=\bq-\bq^{\mathrm{rest}}$ after the step, with a diagonal weight
+$\mathbf{R}\succeq0$ that is zero for the base and lift:
+\begin{equation}
+  \min_{\dq}\|\e-\J\dq\|^2+\dq^T\boldsymbol{\Lambda}\mathbf{W}\dq
+  +(\dq+\boldsymbol{\delta})^T\mathbf{R}(\dq+\boldsymbol{\delta}),
+\end{equation}
+whose normal equations are
+\begin{equation}
+  \big(\J^T\J+\boldsymbol{\Lambda}\mathbf{W}+\mathbf{R}\big)\dq=\J^T\e-\mathbf{R}\boldsymbol{\delta}.
+  \label{eq:soft}
+\end{equation}
+With $\mathbf{M}=\boldsymbol{\Lambda}\mathbf{W}+\mathbf{R}$ and
+$\J^{\#}_{M}=(\J^T\J+\mathbf{M})^{-1}\J^T$, the step can be written as
+\begin{equation}
+  \dq=\J^{\#}_{M}\e-\big(\mathbf{I}-\J^{\#}_{M}\J\big)\mathbf{M}^{-1}\mathbf{R}\boldsymbol{\delta},
+  \label{eq:soft_split}
+\end{equation}
+i.e.\ a damped task step plus a posture correction filtered by the \emph{damped} counterpart of the
+null-space projector. The filter is not exact, so posture and task compete.
+
+\textbf{Equilibria.}
+The iteration stops when $\dq=\mathbf{0}$. In \eqref{eq:soft} the damping multiplies $\dq$ and
+vanishes there, so every fixed point satisfies
+\begin{equation}
+  \J^T\e=\mathbf{R}\boldsymbol{\delta}
+  \quad\Rightarrow\quad
+  \|\e\|\ \ge\ \frac{\|\mathbf{R}\boldsymbol{\delta}\|}{\sigma_{\max}(\J)} .
+  \label{eq:soft_eq}
+\end{equation}
+Hence \emph{a fixed point has zero task error only if $\mathbf{R}\boldsymbol{\delta}=\mathbf{0}$}, i.e.\
+only if the targets are reached with the weighted joints exactly at rest. Otherwise the residual error
+grows with $\mathbf{R}$ and with the posture offset the targets impose. Using \eqref{eq:blocks}, the
+base and lift rows of \eqref{eq:soft_eq}, where $\mathbf{R}$ is zero, read
+\begin{equation}
+  \mathbf{B}_L^T\e_L+\mathbf{B}_R^T\e_R=\mathbf{0},
+  \label{eq:base_balance}
+\end{equation}
+while the arm rows read $\mathbf{A}_k^T\e_k=\mathbf{R}_k\boldsymbol{\delta}_k$.
+
+For a single arm, \eqref{eq:base_balance} reduces to $\mathbf{B}_L^T\e_L=\mathbf{0}$: the base, which
+has no rest posture, moves until the arm can sit near rest, so $\boldsymbol{\delta}$ and therefore the
+residual stay small. For two arms, \eqref{eq:base_balance} is satisfied by equal and opposite pulls of
+the two hands on the base. When the targets need opposing base motions, the base stops in a
+compromise, the arms must leave their rest posture to make up for it, and \eqref{eq:soft_eq} then
+forces a residual error at both hands. A weight small enough to make this residual negligible no longer
+affects the posture. In a weight sweep on a target pair that needs opposing base motions, a weight
+$\le10^{-4}$ reached both targets but left the arms as far from rest as with no weight, while
+$4\times10^{-3}$ stalled 16.7\,mm from both targets.
+
+\textbf{Independent per-arm solves.}
+A tempting alternative is to solve each arm with the base separately and average the two base steps.
+To first order, hand $L$ then moves by
+\begin{equation}
+  \Delta\mathbf{x}_L^{\mathrm{actual}}=\Delta\mathbf{x}_L^{\mathrm{planned}}
+  +\tfrac12\mathbf{B}_L\big(\Delta\bq_b^{R}-\Delta\bq_b^{L}\big),
+\end{equation}
+and symmetrically for $R$: each arm compensates for a base motion that is not applied, and the error
+is largest exactly when the two base demands are opposite. This variant reached 1 of 40 random target
+pairs in our earlier tests. Both failures motivate the formulation below.
+
+\subsection{Stacked Task}
+
+Both hands are solved in one system~\cite{bussKim2004}, so that the shared base columns appear in both
+task rows and the base step is chosen for both hands together:
+\begin{equation}
+  \underbrace{\begin{bmatrix}\e_L\\ \e_R\end{bmatrix}}_{\e}\approx
+  \underbrace{\begin{bmatrix}\mathbf{B}_L&\mathbf{A}_L&\mathbf{0}\\
+  \mathbf{B}_R&\mathbf{0}&\mathbf{A}_R\end{bmatrix}}_{\J\,\in\,\mathbb{R}^{12\times18}}\dq .
+  \label{eq:stacked}
+\end{equation}
+Row and column selection matrices $\mathbf{S}_t$, $\mathbf{S}_q$ switch hands, orientation rows, and the
+base and lift on or off within the same solve,
+$\J_{\mathrm{s}}=\mathbf{S}_t\J\mathbf{S}_q$, $\e_{\mathrm{s}}=\mathbf{S}_t\e$, with disabled joints
+receiving zero update. The remaining redundancy (Table~\ref{tab:modes}) is what the secondary tasks
+can use.
+
+\begin{table}[t]
+  \centering
+  \caption{Task rows, enabled joints and spare DoF (full rank assumed).}
+  \label{tab:modes}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccc}
+    \toprule
+    Mode & Rows & Joints & Spare \\
+    \midrule
+    Both hands, position, base+lift on & 6 & 18 & 12 \\
+    Both hands, pose, base+lift on & 12 & 18 & 6 \\
+    Both hands, pose, base+lift off & 12 & 14 & 2 \\
+    One hand, pose, base+lift on & 6 & 11 & 5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Posture and Base Retention in the Null Space}
+
+Following the task-priority framework~\cite{nakamura1987}, the secondary objective acts only on joint
+motions that do not move the hands:
+\begin{equation}
+  \dq=\J^{\#}\e+\big(\mathbf{I}-\mathbf{P}\big)\,\mathbf{K}\big(\bq^{\mathrm{des}}-\bq\big),
+  \label{eq:ns}
+\end{equation}
+with $\J^{\#}$ from \eqref{eq:wdls} including the joint-limit weights, and a diagonal gain
+$\mathbf{K}$ ($K_i=0.05$ per iteration). The desired configuration has two parts:
+\begin{itemize}
+  \item \emph{Base retention:} $(x,y,\psi)^{\mathrm{des}}$ is the current base pose, refreshed whenever
+        the solver is synchronized with the robot, so the base moves only as far as the arms need.
+  \item \emph{Arm posture:} the left rest posture
+        $\bq_L^{\mathrm{rest}}=(0,-0.4,0.2,1.7,0.06,0,0)$\,rad and its mirror image across the
+        sagittal plane, $\bq_R^{\mathrm{rest}}=\mathbf{S}\,\bq_L^{\mathrm{rest}}$ with
+        $\mathbf{S}=\mathrm{diag}(-1,-1,-1,1,-1,-1,-1)$ for this arm's kinematics.
+\end{itemize}
+
+\textbf{Damped projector.}
+With the exact projector $\mathbf{I}-\J^{\dagger}\J$, near-singular directions would be treated as
+free. We instead use a soft projector from the thin SVD $\J=\mathbf{U}\boldsymbol{\Sigma}\mathbf{V}^T$,
+\begin{equation}
+  \mathbf{P}=\mathbf{V}\,\mathrm{diag}\!\left(\frac{\sigma_i^2}{\sigma_i^2+\mu^2}\right)\mathbf{V}^T,
+  \qquad \mu=0.01 .
+  \label{eq:proj}
+\end{equation}
+The secondary motion then leaks into the task by
+\begin{equation}
+  \J(\mathbf{I}-\mathbf{P})=\mathbf{U}\,\mathrm{diag}\!\left(\frac{\sigma_i\,\mu^2}{\sigma_i^2+\mu^2}\right)\mathbf{V}^T,
+  \qquad
+  \big\|\J(\mathbf{I}-\mathbf{P})\big\|_2\le\frac{\mu}{2},
+  \label{eq:leak}
+\end{equation}
+since $\sigma\mu^2/(\sigma^2+\mu^2)$ is maximal at $\sigma=\mu$. Directions with $\sigma_i\gg\mu$ are
+removed exactly as by $\J^{\dagger}\J$, and near-singular ones ($\sigma_i\lesssim\mu$) are left to the
+secondary task, whose effect on the hands is at most $\mu/2$ per unit of secondary step. As
+with any projector choice, this distorts the secondary motion somewhat~\cite{lenarcic1998}.
+
+\textbf{Equilibria.}
+At a fixed point of \eqref{eq:ns}, multiplying by $\J$ gives
+$\J\J^{\#}\e=-\J(\mathbf{I}-\mathbf{P})\mathbf{K}(\bq^{\mathrm{des}}-\bq)$. For full row rank,
+$\J\J^{\#}$ is positive definite, so by \eqref{eq:leak}
+\begin{equation}
+  \|\e\|\le\big\|(\J\J^{\#})^{-1}\big\|\,\frac{\mu}{2}\,\big\|\mathbf{K}(\bq^{\mathrm{des}}-\bq)\big\| .
+  \label{eq:ns_eq}
+\end{equation}
+In contrast to \eqref{eq:soft_eq}, the residual is controlled by the projector damping $\mu$, not by the
+posture gain, and vanishes as $\mu\to0$. The posture no longer trades against accuracy, so it can be
+given a useful gain.
+
+\textbf{Step limit.}
+For smooth motion when a target jumps, the step is scaled so that no joint moves more than
+$s_{\max}=0.05$ (rad or m) per iteration,
+$\dq\leftarrow\dq\,\min(1,s_{\max}/\|\dq\|_\infty)$, and $\bq+\dq$ is clipped to the joint limits.
+Algorithm~\ref{alg:ik} summarizes one iteration; the solver runs at 100\,Hz in an interactive preview
+before any motion is executed.
+
+\begin{algorithm}[t]
+\caption{One iteration of the whole-body IK}
+\label{alg:ik}
+\begin{algorithmic}[1]
+\State $\e,\ \J \gets$ stacked errors and Jacobians, \eqref{eq:error}, \eqref{eq:stacked}, selected by $\mathbf{S}_t,\mathbf{S}_q$
+\State $\mathbf{W}\gets\mathbf{I}$
+\For{$r=0,\dots,n_r$}
+  \State $\dq\gets(\J^T\J+\boldsymbol{\Lambda}\mathbf{W})^{-1}\J^T\e$ \Comment{\eqref{eq:wdls}}
+  \State $\mathbf{W}\gets\mathrm{diag}(w_i(\bq,\dq))$ \Comment{\eqref{eq:dist}, \eqref{eq:wlim}}
+\EndFor
+\State $\mathbf{P}\gets$ soft projector of $\J$ \Comment{\eqref{eq:proj}}
+\State $\dq\gets\dq+(\mathbf{I}-\mathbf{P})\mathbf{K}(\bq^{\mathrm{des}}-\bq)$ \Comment{\eqref{eq:ns}}
+\State $\dq\gets\dq\,\min(1,s_{\max}/\|\dq\|_\infty)$
+\State $\bq\gets\mathrm{clip}(\bq+\dq,\ \bq^{\min},\ \bq^{\max})$
+\end{algorithmic}
+\end{algorithm}
+
+% ============================================================
+\section{WHOLE-BODY EXECUTION}
+\label{sec:exec}
+
+The IK solution $\bq^{*}$ is a goal configuration, not a trajectory: it says where base, lift and arms
+should end, but not how to get there without collision. The IK itself has no collision model.
+
+\textbf{Whole-body planning.}
+A planning group adds the base to the lift and arms as a planar virtual joint
+$(x,y,\theta)$ from the map frame to the base frame, so that RRT-Connect~\cite{kuffner2000} plans
+base, lift and both arms as one 18-dimensional motion and collision-checks the whole robot along it.
+The base is sampled inside a box extending 0.5\,m beyond the start and goal positions. Because the
+head camera does not see low obstacles around the base, the occupied cells of the navigation map in
+that box are added to the planning scene as boxes 0.05--0.45\,m high and checked against the base;
+lift, arms and head are checked against an octree map from the head camera. The boxes stop below table
+height, so the arms can still reach over a table whose legs the map marks.
+
+\textbf{Synchronized executor.}
+No controller owns the virtual base joint, so a dedicated executor runs the trajectory on one clock at
+50\,Hz. The base reference $\mathbf{r}(t)=(x_r,y_r,\psi_r)$ is tracked with feed-forward velocity and
+proportional feedback,
+\begin{equation}
+  \mathbf{v}_{\mathrm{map}}=s\,\dot{\mathbf{r}}(t)+\mathbf{K}_p\big(\mathbf{r}(t)-\mathbf{x}_B\big),
+  \qquad \mathbf{K}_p=1.5\,\mathbf{I}\ \mathrm{s}^{-1},
+  \label{eq:base_ctrl}
+\end{equation}
+saturated at 0.5\,m/s and 1\,rad/s and rotated into the base frame. The lift and arm controllers
+receive the trajectory point 0.1\,s ahead on the same clock. Because the omnidirectional base is
+driven through wheel contact and can lag its reference, the clock rate is scaled by the base tracking
+error,
+\begin{equation}
+  \dot t=s,\qquad
+  s=\mathrm{clip}\!\left(\frac{e_{\mathrm{stop}}-\|\mathbf{r}_{xy}(t)-\mathbf{x}_{B,xy}\|}
+  {e_{\mathrm{stop}}-e_{\mathrm{slow}}},\,0,\,1\right),
+  \label{eq:timescale}
+\end{equation}
+with $e_{\mathrm{slow}}=0.05$\,m and $e_{\mathrm{stop}}=0.15$\,m, so the arms wait for the base and the
+hands stay on the planned whole-body path. A goal succeeds when the base is within 2\,cm and
+0.02\,rad of its final pose and every joint within 0.05\,rad.
+
+\textbf{Dispatch by base distance.}
+With $d$ the distance between current and goal base positions, the goal is executed by the lift and
+arms alone when $d<1$\,cm and $|\Delta\psi|<1^\circ$, by one whole-body plan when $d\le0.75$\,m, and
+otherwise by first driving the base with the navigation stack to an approach pose 0.5\,m from the goal,
+followed by one whole-body plan for the remainder.
+
+% ------------------------------------------------------------
+\section{INTEGRATION INTO THE ROBOT'S GRASP PLANNER}
+\label{sec:onboard}
+
+The solver was ported to C++ and integrated into the grasp planner of the robot's own software stack,
+where it replaces a sampling-based base-placement step. For a single-hand grasp it solves for the 11
+variables of the base, lift and grasping arm ($x,y,\psi,z_l,\bq_k$), leaving 5 spare DoF for a 6-D
+grasp pose (Table~\ref{tab:modes}).
+
+\textbf{Baseline: sampled base poses.}
+The previous planner never solves for the base. It samples up to 160 base poses around the target in
+four tiers of 40 (the first two keep only poses from which the head camera sees the target), sorts each
+tier by base motion and heading offset, and calls a numerical arm IK solver, TRAC-IK~\cite{beeson2015tracik},
+for lift and arm at each pose. The usable answers are ranked by a weighted motion cost and passed to
+RRT-Connect one at a time until a path is found.
+
+\textbf{Secondary tasks for grasping.}
+The desired configuration in \eqref{eq:ns} keeps the arm rest posture and holds the base position and
+lift at their start values. The heading has a ten times larger gain (0.5 instead of 0.05) and is pulled
+towards the bearing from the start pose to the target,
+\begin{equation}
+  \psi^{\mathrm{des}}=\operatorname{atan2}\big(p^{*}_{y}-y_0,\ p^{*}_{x}-x_0\big),
+  \label{eq:bearing}
+\end{equation}
+because the head camera tilts but does not pan, so its optical axis is the base heading. When the target
+is within 0.3\,m of the base centre the bearing is ill-defined and the heading is held instead.
+
+\textbf{Saturated joints and the polish phase.}
+The leakage bound \eqref{eq:leak} assumes that every joint takes its share of the null-space step. A
+joint held at its limit by the clip does not. Let $\mathbf{C}=\mathrm{diag}(c_i)$, with $c_i=0$ for a
+clipped joint and 1 otherwise, and $\mathbf{u}=\mathbf{K}(\bq^{\mathrm{des}}-\bq)$. The applied step is
+$\mathbf{C}\dq$, and the hand moves by
+\begin{equation}
+  \J\mathbf{C}\dq
+  =\J\mathbf{C}\J^{\#}\e
+  +\underbrace{\J(\mathbf{I}-\mathbf{P})\mathbf{u}}_{\le\,\mu\|\mathbf{u}\|/2}
+  -\J(\mathbf{I}-\mathbf{C})(\mathbf{I}-\mathbf{P})\mathbf{u}.
+  \label{eq:clip}
+\end{equation}
+The last term is the hand motion that the discarded components were meant to cancel. If, for example,
+the projector pairs an elbow fold with a lift rise and the lift is at its stop, the elbow still folds
+and the hand drifts. The iteration then settles where the task step cancels this drift,
+$\J\mathbf{C}\J^{\#}\e\approx\J(\mathbf{I}-\mathbf{C})(\mathbf{I}-\mathbf{P})\mathbf{u}$, with the joints
+stationary and the error fixed above zero. Because the joint-limit weights shape only the task step,
+the posture step keeps pushing into the stop. The planner therefore runs in two phases: up to 300
+iterations of \eqref{eq:ns} until no variable changes by more than $10^{-4}$, followed by up to 50
+\emph{polish} iterations with $\mathbf{u}=\mathbf{0}$. With the posture removed, the last term of
+\eqref{eq:clip} vanishes and the step reduces to weighted DLS over the free joints, which converges if
+the task is reachable without the saturated joints. Polish costs some posture, and it takes zero steps
+when no joint is saturated. Projecting onto the null space of $\J\mathbf{C}$ instead, as in
+saturation-aware task-priority schemes~\cite{flacco2012sns}, would avoid this cost and is left for future
+work.
+
+\textbf{Margins, starting configurations and checks.}
+The solver treats each arm limit as 0.03\,rad inside the real stop; the lift is exempt, since its top
+stop is a normal pose. Planner settings are a 0.2 (m or rad) step limit and a tolerance of 0.1\,mm and
+0.001\,rad. The solver is run from the current configuration and from the rest configuration, and
+duplicate answers are discarded. Each answer passes, in order: reach; no arm joint within 0.01\,rad of a
+stop; collision-free; target within 0.61\,rad of the camera axis; and an RRT-Connect path. If no answer
+passes, the goal falls back to the sampled planner, so integration cannot reduce the set of goals the
+robot could already plan.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[>=Stealth, font=\scriptsize,
+      box/.style={draw, rounded corners=2pt, align=center, minimum height=6mm, text width=#1, inner sep=2pt},
+      box/.default=2.4cm]
+    \node[box=2.0cm, fill=blue!8] (t) at (0,0) {Hand targets};
+    \node[box=2.8cm, fill=blue!8] (ik) at (3.4,0) {Whole-body IK\\(Alg.~\ref{alg:ik}), goal $\bq^{*}$};
+    \node[box=2.0cm, fill=orange!12] (d) at (0,-1.3) {Dispatch on $d$};
+    \node[box=2.8cm, fill=green!10] (wb) at (3.4,-1.3) {Whole-body RRT-Connect\\+ map boxes};
+    \node[box=2.0cm, fill=green!10] (nav) at (0,-2.6) {Navigation approach\\($d>0.75$\,m)};
+    \node[box=2.8cm, fill=green!10] (ex) at (3.4,-2.6) {Synchronized executor\\\eqref{eq:base_ctrl}, \eqref{eq:timescale}};
+    \draw[->] (t) -- (ik);
+    \draw[->] (ik.south west) -- (d.north east);
+    \draw[->] (d) -- (wb);
+    \draw[->] (d) -- (nav);
+    \draw[->] (nav) -- (wb.south west);
+    \draw[->] (wb) -- (ex);
+  \end{tikzpicture}
+  \caption{Execution pipeline from hand targets to robot motion.}
+  \label{fig:pipeline}
+\end{figure}
+
+% ============================================================
+\section{EXPERIMENTS}
+\label{sec:exp}
+
+\subsection{IK Formulations}
+
+The formulations of Section~\ref{sec:ik} were compared on a simplified kinematic model of the robot
+(same base, lift and arm structure, written as a Denavit--Hartenberg chain) on 200 random reachable
+targets. Each method starts from the same configuration and iterates until the position error is below
+1\,mm (and orientation below $0.5^\circ$ for pose targets), for at most 300 iterations, without the step
+limit, so the results describe the solver rather than the controller.
+
+\begin{table}[t]
+  \centering
+  \caption{IK formulations on 200 random targets. For two-hand tasks the error is the larger of the
+  two hands.}
+  \label{tab:ik}
+  \footnotesize
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular}{llcccc}
+    \toprule
+    Method & Task & Solved & \shortstack{Iter.\\med.} & \shortstack{Final err.\\med./p95\\(mm)} & \shortstack{Max\\step p95\\(rad)} \\
+    \midrule
+    Pseudoinverse & L, pos. & 76.0\,\% & 6 & 0.52/191.3 & 4.76 \\
+    DLS & L, pos. & 84.5\,\% & 17 & 0.91/118.0 & 1.52 \\
+    DLS+soft rest & L+B, pose & 86.0\,\% & 4 & 0.35/0.98 & 1.27 \\
+    DLS+soft rest & L+R+B, pose & 0.0\,\% & -- & 9.27/51.7 & 1.61 \\
+    \textbf{Null space} & L+R+B, pose & \textbf{86.0\,\%} & 19 & 0.93/39.9 & 1.57 \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  \raggedright\scriptsize L/R: left/right hand; B: base and lift; pos.: position only.
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{C_random.png}
+  \caption{IK formulations on 200 random targets: share of targets solved against iterations (left),
+  median position error (middle) and distribution of the final error (right). The soft rest weight
+  with two arms (purple) settles near 1\,cm and never reaches the 1\,mm tolerance.}
+  \label{fig:ik}
+\end{figure*}
+
+Table~\ref{tab:ik} and Fig.~\ref{fig:ik} summarize the results. DLS raises the success rate over the
+pseudoinverse and cuts the largest steps by a factor of three, at the cost of more iterations. With
+one arm, the soft rest weight works: the base absorbs the motion and pose targets are reached in a
+median of 4 iterations. With two arms on the same base, the same formulation reaches \emph{none} of the
+targets and settles at a median 9.3\,mm, the non-zero equilibrium predicted by \eqref{eq:soft_eq}. The
+null-space formulation reaches 86\,\% of the two-hand pose targets. The 14\,\% it misses are genuine
+conflicts through the shared base or joint limits (median 32\,mm, $1.8^\circ$). Its median solve time
+is 14\,ms in a Python implementation (0.75\,ms per iteration); the live loop takes one iteration per
+control cycle.
+
+The cost of the posture term was measured separately on 32 two-hand position targets: without any
+posture term all targets are reached, but the arms end 1.71\,rad (median norm) from rest; the soft
+weight stays at 1.09\,rad but reaches none; the null-space posture reaches 31 of 32 in the same median
+number of iterations (25) as no posture term, at 1.20\,rad from rest. The null-space term thus
+recovers most of the posture without slowing convergence.
+\todo{rerun the 32-target posture study with pose targets on the full robot model, or drop this
+paragraph if space is needed.}
+
+\subsection{Whole-Body Execution in Simulation}
+
+Execution was evaluated on the full robot model in a physics simulator driven through the same
+controllers, motion-planning and navigation configuration as the real robot. Each trial samples a
+two-hand 6-D target that requires the base to move: the hand poses of a virtual robot with the base
+displaced 0.25--0.6\,m (heading within $\pm90^\circ$, yaw change within $\pm0.5$\,rad), the lift changed
+by up to 0.15\,m and each arm joint perturbed by up to 0.3\,rad around rest. The IK is iterated from
+the robot's state to 1\,mm and 0.01\,rad, and the solution executed with one whole-body plan. Errors
+are measured 1\,s after completion. Trials run in an empty world with odometry localization, so that
+localization corrections do not affect the measurement.
+
+\begin{table}[t]
+  \centering
+  \caption{Whole-body execution of 15 IK solutions (base goals 0.18--0.55\,m away). All 15 succeeded.}
+  \label{tab:exec}
+  \small
+  \begin{tabular}{lccc}
+    \toprule
+    Quantity & Median & Min & Max \\
+    \midrule
+    Execution time (s) & 8.2 & 4.1 & 14.5 \\
+    Hand position error (mm) & 12.0 & 10.8 & 13.8 \\
+    Hand orientation error ($^\circ$) & 1.40 & 1.33 & 1.50 \\
+    Base position error (mm) & 0.9 & 0.2 & 1.7 \\
+    Base heading error ($^\circ$) & 0.03 & 0.01 & 0.07 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+All 15 executions succeeded (Table~\ref{tab:exec}). The base ended within 1.7\,mm and $0.07^\circ$ of the
+IK base pose, well inside the 2\,cm tolerance, because the executor tracks the planned base trajectory
+and holds the arms back when the base lags. The hands ended 10.8--13.8\,mm and about $1.4^\circ$ from
+their targets. Since the base error is below 2\,mm, this residual comes from the arms: it is consistent
+with a steady-state error of about 0.01\,rad per joint in the simulated arm position controllers, which
+the 0.05\,rad joint tolerance accepts, acting over the length of the arm. Its narrow spread (3\,mm)
+shows that it does not depend on how far the base moved.
+
+\subsection{Grasp Planning in the Robot Software Stack}
+
+The integrated planner was evaluated on three grasp goals in the simulated furnished room (top
+shelf, coffee table, kitchen table), each planned by both methods from the same start, without
+executing the motion. A traced build recorded every solver iteration and check, and each traced step
+was reproduced offline to $10^{-15}$. For the ablations, one ingredient was removed at a time and the
+solve repeated from the current configuration against the same checks, except RRT-Connect.
+
+\textbf{Speed.}
+A full-body solve, which places base, lift and arm together, took 1.2--3.2\,ms. The sampled planner
+needs one TRAC-IK call per candidate base pose, at 52--76\,ms per call on average, and spent 2--12\,s on
+IK alone.
+
+\begin{table}[t]
+  \centering
+  \caption{Full-body planner on three grasp goals (plan only).}
+  \label{tab:onboard}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.13\columnwidth}>{\raggedright\arraybackslash}p{0.39\columnwidth}>{\raggedright\arraybackslash}p{0.38\columnwidth}}
+    \toprule
+    Goal & As planned & Ablations \\
+    \midrule
+    Shelf & Passes reach, limit, collision and view checks; lift saturates, polish closes 28.7\,mm to 0.05\,mm &
+      No polish: 28.7\,mm short; no projection: 46.7\,mm off; both collide \\
+    Coffee table & Fails view check (0.68\,rad $>$ 0.61) & Only removing the rest pull passes (0.41\,rad) \\
+    Kitchen table & Collides with the table & All variants collide (base in 10/10, fingers in 9/10) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Goals.}
+Table~\ref{tab:onboard} summarizes the three goals. On the top shelf, the lift reaches its 0.7435\,m stop
+at iteration 10, and from iteration 13 to 79 the hand is held 2.86--2.94\,cm from the target, the
+stalemate predicted by \eqref{eq:clip}. Polish (iterations 79--86) closes the gap to 0.05\,mm, with the
+arm ending 0.18\,rad further from rest. Removing either the polish or the projection breaks this goal,
+so both are needed. On the coffee table no joint saturates and polish takes no steps, but the planned
+pose fails the view check: the rest pull keeps the arm folded (joint 4 at 1.36\,rad against 0.46\,rad
+without it), so the base parks 5.4\,cm closer and 6.6\,cm to the side, and the target ends 0.68\,rad off
+the camera axis even though the heading is the same. On the kitchen table, every variant collides with
+the table, which the solver does not model. These two goals fall back to the sampled planner. The
+full-body planner thus finds a base pose in milliseconds where the sampled planner needs seconds, but on two of the three
+goals the constraints it does not model (camera field of view and collisions) decide the outcome. This
+motivates adding them as solver tasks rather than post-solve checks.
+
+\todo{real-robot experiments: base and hand tracking error of whole-body execution, grasp success on a
+test object set, comparison against the sequential (base-then-arm) baseline.}
+
+\todo{repeat the execution benchmark in the furnished room (with localization and obstacles) and with
+goals beyond the 0.75\,m whole-body radius.}
+
+% ============================================================
+\section{DISCUSSION AND LIMITATIONS}
+
+The central design decision is to treat arm posture and base retention as tasks in the null space of
+the hand targets rather than as weights in the same cost. The analysis in Section~\ref{sec:soft}
+explains why this matters more for two arms than for one: a single arm can let the base absorb the
+motion and stay near rest, whereas two arms that pull the base in opposite directions force a posture
+offset, and with it a residual error. The same formulation carried over from the simplified model to
+the full robot model unchanged, apart from pulling the base towards its current pose.
+
+The grasp-planning results sharpen this point. The rest posture that the null-space term protects can
+move the base to where the camera no longer sees the target, and the solver cannot avoid obstacles it
+does not model. Both were caught only by post-solve checks. The camera bearing is also measured once,
+when the goal arrives.
+
+The IK is local and collision-unaware. It can propose goals that the planner then rejects, and
+committing to a single IK goal discards the rest of the goal set, which goal-sampling planners such as
+IK-RRT~\cite{vahrenkamp2010} exploit. Obstacle avoidance can be added as a further null-space
+task~\cite{maciejewski1985}, but the available null space shrinks with orientation control
+(Table~\ref{tab:modes}). The planner uses RRT-Connect unmodified in a box around start and goal; longer
+motions in cluttered rooms and narrow passages need the planner extensions surveyed
+in~\cite{hameed2025}. Finally, all results so far are in simulation.
+
+% ============================================================
+\section{CONCLUSION}
+
+We presented a whole-body IK solver and execution pipeline for a bimanual omnidirectional mobile
+manipulator. Stacking both hand tasks in one damped least-squares system with direction-dependent
+joint-limit damping, and resolving posture and base retention in the null space, reached 86\,\% of
+random two-hand pose targets where a soft posture weight reached none, a failure we explained by the
+equilibrium condition of the soft formulation with a shared base. Planning the IK goal as one
+whole-body trajectory and executing it on a clock slowed by the base tracking error produced base
+errors below 2\,mm in simulation. In the robot's grasp planner, the solver places base, lift and arm in
+milliseconds, and a task-only polish phase resolves the stalemate caused by saturated joints. Future
+work is real-robot validation, field-of-view and collision terms inside the solver,
+saturation-aware null-space projection, and planning in cluttered environments.
+
+% ============================================================
+\ifdefined\hidetodos\else
+\section*{ACKNOWLEDGMENT}
+% Required by the IROS call for papers: disclose AI-generated text/figures/code, naming the system,
+% the sections, and how it was used. Keep funding/people acknowledgments for the camera-ready version
+% (they can identify the authors).
+\todo{AI-use disclosure: name the AI system and the sections it drafted (this draft was generated
+from the project reports with an AI assistant), and how its output was checked.}
+\fi
+
+\bibliographystyle{IEEEtran}
+\bibliography{citations}
+
+\end{document}

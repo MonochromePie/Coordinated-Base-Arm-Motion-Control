@@ -1,0 +1,164 @@
+% ============================================================
+% IROS 2027 draft: references carried over from report/final_draft/citations.bib
+% (whole-body control part only; VLA / agent references removed).
+% ============================================================
+
+% ---- Mobile manipulation / whole-body planning ----
+% CHECK: the author field below is carried over from the earlier reports. Machines 10(2):97 (2022),
+% "Motion Planning for Mobile Manipulators -- A Systematic Review", appears to be by
+% T. Sandakalum and M. H. Ang Jr.; verify against the publisher page before submission.
+@article{suarezruiz2022,
+  author  = {Su{\'a}rez-Ruiz, J. and others},
+  title   = {Motion Planning for Mobile Manipulators: A Systematic Review},
+  journal = {Machines},
+  volume  = {10},
+  number  = {2},
+  pages   = {97},
+  year    = {2022}
+}
+
+@article{kim2022nmpc,
+  author  = {Kim, S. and Ajay, S. and Swevers, J. and Choi, Y.},
+  title   = {{NMPC}-based Obstacle Avoidance and Whole-body Motion Planning for Mobile Manipulator},
+  journal = {The Journal of Korea Robotics Society},
+  volume  = {17},
+  number  = {3},
+  pages   = {359--364},
+  year    = {2022}
+}
+
+@inproceedings{sundaralingam2023curobo,
+  author    = {Sundaralingam, B. and others},
+  title     = {{cuRobo}: Parallelized Collision-Free Robot Motion Generation},
+  booktitle = {Proc. IEEE Int. Conf. Robotics and Automation (ICRA)},
+  year      = {2023}
+}
+
+@inproceedings{vahrenkamp2010,
+  author    = {Vahrenkamp, Nikolaus and Kuhn, Enrico and Asfour, Tamim and Dillmann, R{\"u}diger},
+  title     = {Planning Multi-Robot Grasping Motions},
+  booktitle = {Proc. IEEE-RAS Int. Conf. Humanoid Robots (Humanoids)},
+  year      = {2010}
+}
+
+@article{vannoy2008,
+  author  = {Vannoy, John and Xiao, Jing},
+  title   = {Real-Time Adaptive Motion Planning ({RAMP}) of Mobile Manipulators in Dynamic Environments With Unforeseen Changes},
+  journal = {IEEE Trans. Robotics},
+  volume  = {24},
+  number  = {5},
+  pages   = {1199--1212},
+  year    = {2008},
+  doi     = {10.1109/TRO.2008.2003277}
+}
+
+% ---- Differential IK and redundancy resolution ----
+@techreport{buss2009,
+  author      = {Buss, Samuel R.},
+  title       = {Introduction to Inverse Kinematics with {J}acobian Transpose, Pseudoinverse and Damped Least Squares methods},
+  institution = {Department of Mathematics, University of California, San Diego},
+  year        = {2009},
+  month       = oct,
+  type        = {Unpublished report}
+}
+
+@article{bussKim2004,
+  author  = {Buss, Samuel R. and Kim, Jin-Su},
+  title   = {Selectively Damped Least Squares for Inverse Kinematics},
+  journal = {Journal of Graphics Tools},
+  volume  = {10},
+  number  = {3},
+  pages   = {37--49},
+  year    = {2005}
+}
+
+@inproceedings{schinstock1994,
+  author    = {Schinstock, D. E. and Faddis, T. N. and Greenway, R. B.},
+  title     = {Robust Inverse Kinematics Using Damped Least Squares with Dynamic Weighting},
+  booktitle = {AIAA Conference Paper AIAA-94-1299-CP},
+  publisher = {American Institute of Aeronautics and Astronautics},
+  year      = {1994}
+}
+
+@article{nakamura1987,
+  author  = {Nakamura, Yoshihiko and Hanafusa, Hideo and Yoshikawa, Tsuneo},
+  title   = {Task-Priority Based Redundancy Control of Robot Manipulators},
+  journal = {Int. J. Robotics Research},
+  volume  = {6},
+  number  = {2},
+  pages   = {3--15},
+  year    = {1987}
+}
+
+@article{lenarcic1998,
+  author  = {Lenar{\v{c}}i{\v{c}}, Jadran},
+  title   = {Effective Secondary Task Execution of Redundant Manipulators},
+  journal = {Robotica},
+  volume  = {16},
+  number  = {4},
+  pages   = {457--462},
+  year    = {1998}
+}
+
+@article{maciejewski1985,
+  author  = {Maciejewski, Anthony A. and Klein, Charles A.},
+  title   = {Obstacle Avoidance for Kinematically Redundant Manipulators in Dynamically Varying Environments},
+  journal = {Int. J. Robotics Research},
+  volume  = {4},
+  number  = {3},
+  pages   = {109--117},
+  year    = {1985}
+}
+
+% ---- Sampling-based planning ----
+@inproceedings{kuffner2000,
+  author    = {Kuffner, James J. and LaValle, Steven M.},
+  title     = {{RRT-Connect}: An Efficient Approach to Single-Query Path Planning},
+  booktitle = {Proc. IEEE Int. Conf. Robotics and Automation (ICRA)},
+  pages     = {995--1001},
+  year      = {2000}
+}
+
+@article{hameed2025,
+  author  = {Hameed, Hameed Salman and Raheem, Firas Abdulrazzaq and Lutfy, Omar Farouq},
+  title   = {A Survey of {RRT*} Variants and Enhancements for Robotic Path Planning},
+  journal = {Int. J. Robotics and Control Systems},
+  volume  = {5},
+  number  = {4},
+  pages   = {2118--2139},
+  year    = {2025},
+  doi     = {10.31763/ijrcs.v5i4.2004}
+}
+
+% ---- Grasp generation / perception (context in the introduction) ----
+@inproceedings{sundermeyer2021contact,
+  author    = {Sundermeyer, M. and Mousavian, A. and Triebel, R. and Fox, D.},
+  title     = {{Contact-GraspNet}: Efficient 6-{DoF} Grasp Generation in Cluttered Scenes},
+  booktitle = {Proc. IEEE Int. Conf. Robotics and Automation (ICRA)},
+  year      = {2021}
+}
+
+@inproceedings{murali2026graspgen,
+  author    = {Murali, A. and Sundaralingam, B. and Chao, Y.-W. and Yuan, W. and Yamada, J. and Carlson, M. and Ramos, F. and Birchfield, S. and Fox, D. and Eppner, C.},
+  title     = {{GraspGen}: A Diffusion-based Framework for 6-{DOF} Grasping with On-Generator Training},
+  booktitle = {Proc. IEEE Int. Conf. Robotics and Automation (ICRA)},
+  year      = {2026}
+}
+
+% ---- Added for the grasp-planner integration section ----
+% CHECK both entries against the publisher pages before submission.
+@inproceedings{beeson2015tracik,
+  author    = {Beeson, Patrick and Ames, Barrett},
+  title     = {{TRAC-IK}: An Open-Source Library for Improved Solving of Generic Inverse Kinematics},
+  booktitle = {Proc. IEEE-RAS Int. Conf. Humanoid Robots (Humanoids)},
+  pages     = {928--935},
+  year      = {2015}
+}
+
+@inproceedings{flacco2012sns,
+  author    = {Flacco, Fabrizio and De Luca, Alessandro and Khatib, Oussama},
+  title     = {Prioritized Multi-Task Motion Control of Redundant Robots under Hard Joint Constraints},
+  booktitle = {Proc. IEEE/RSJ Int. Conf. Intelligent Robots and Systems (IROS)},
+  pages     = {3970--3977},
+  year      = {2012}
+}
