@@ -143,10 +143,11 @@ route lifted a water bottle from a kitchen table in a simulated reconstruction o
 17 runs of an earlier version and 3 of 6 runs with stricter checks, both recorded before the
 full-body goal was added. Grasp poses for the object set are to come from a GraspNet-1Billion grasp
 server, which is implemented but not yet connected to the whole-body pick. On the real Walkie, 163 of
-195 whole-body goals of the commander succeeded between 21 and 27 November 2026, and in the goals that
-moved the base it ended a median of 5\,mm from its planned pose. Picks run through the team's task
-agent with these goals lifted a bottle or a cup in 19 of 35 attempts, with fixed grasp poses per
-object label. No object of the core set has yet been picked on the real robot. The navigate-and-grasp
+195 whole-body goals of the commander succeeded between 21 and 27 November 2026, and in the 117
+successful goals that moved the base it ended a median of 5\,mm from its planned pose, by the robot's
+own localisation. Picks run through the team's task agent with these goals lifted a bottle or a cup in
+19 of the 35 attempts that passed the skill's checks (a further 30 calls were refused by those checks),
+with fixed grasp settings per object label rather than GraspNet. No object of the core set has yet been picked on the real robot. The navigate-and-grasp
 trials on the core object set, their comparison with the sequential approach and the path-planning
 layer are in progress.
 
@@ -197,7 +198,9 @@ part of the main objective, and its task is folding laundry: folding a T-shirt i
 
 The project was proposed as a comparison between a classical approach and a VLA approach to
 mobile-manipulator grasping, and was later extended with a language-model agent that sequenced
-skills. The scope has since been narrowed: the agent is no longer part of the project, and the
+skills. The scope has since been narrowed: the agent is no longer part of the project (the team's
+task agent appears later only as a caller of the whole-body goals on the real robot,
+Section~\ref{sec:real}), and the
 project is defined by one main objective with measurable evaluation goals
 (Section~\ref{sec:objectives}).
 
@@ -1164,7 +1167,8 @@ this route, and Table~\ref{tab:pipelines} compares it with the route of the tool
     \end{tikzpicture}
     \caption{\small{Whole-body pose goals in the MoveIt commander. The arm is tried alone first, then a full-body DLS goal. Otherwise
     base poses are sampled, solved with IK and ranked by a weighted motion cost, and the cheapest is
-    planned as one MoveIt trajectory. The base part runs through the base follower and the Nav2 collision
+    planned as one MoveIt trajectory. An arm-alone or DLS goal that fails to plan falls through to the
+    next stage. The base part runs through the base follower and the Nav2 collision
     monitor. Solid arrows carry goals and commands; dashed arrows carry stops, monitor state and the
     measured base pose.}}
     \label{fig:commander_pipeline}
@@ -1244,8 +1248,8 @@ $[-\pi,\pi]$, and time parameterisation treats it as a plain number, so a path a
 turn the base the long way round. A planning-response adapter (\texttt{UnwrapPlanarHeading}) rewrites
 the headings so that every step takes the short way, and the commander still rejects a plan that turns
 more than $\pi$ beyond the heading change. The whole robot is checked against an octomap kept in the
-\texttt{map} frame, so obstacles stay in place while the base moves. Since 2026-11-21 every link of
-both arms is padded by 3\,cm against the octomap and collision objects, while self-collision checks stay
+\texttt{map} frame, so obstacles stay in place while the base moves. Since 2026-11-21 every arm link
+from the shoulder out, the hand and fingers included, is padded by 3\,cm against the octomap and collision objects, while self-collision checks stay
 unpadded. A floor gate moves each return within 0.20\,m of the floor out along its ray, so that it
 clears voxels instead of marking them, and a jump guard clears the octomap when the \texttt{map}$\to$\texttt{odom}
 transform jumps by more than 0.1\,m or 0.1\,rad.
@@ -1279,7 +1283,8 @@ sends the pre-grasp pose to \texttt{whole\_body\_right}, and moves the hand stra
 right arm-and-lift group, because the whole-body groups do not take Cartesian paths. Whether the base
 moves during the reach depends on the stand-off pose: from 0.90\,m every pre-grasp moved the base,
 while from 0.65\,m the arm usually reached alone and the commander reported the goal as \emph{base
-fixed} (Section~\ref{sec:pick}). The \texttt{full\_body\_ik} route has not run on the real robot. The
+fixed} (Section~\ref{sec:pick}). No run of the \texttt{full\_body\_ik} route on the real robot is
+reported. The
 commander route ran 195 whole-body goals on the robot from 2026-11-21 to 2026-11-27, and 163 succeeded:
 111 moved the base to a sampled pose, 46 kept the base fixed and 6 used the full-body DLS goal
 (Section~\ref{sec:real}).
@@ -1309,7 +1314,7 @@ commander route ran 195 whole-body goals on the robot from 2026-11-21 to 2026-11
         \wbcell Obstacles for the base & \wbcell Nav2 map cells as boxes; octomap for the upper body & \wbcell Octomap in \texttt{map} for the whole robot \\
         \wbcell Execution & \wbcell 50\,Hz executor; arms wait when the base lags & \wbcell\texttt{move\_group} and a jerk-limited base follower behind the Nav2 collision monitor; motion stopped when the base lags \\
         \wbcell Hand error in MuJoCo & \wbcell 10.8--13.8\,mm over 15 trials, empty world & \wbcell 13.3--21.7\,mm, largest per demo run up to 2026-11-19, obstacle scene \\
-        \wbcell Real robot & \wbcell Not yet run & \wbcell 195 goals from 2026-11-21 to 11-27; 163 succeeded \\
+        \wbcell Real robot & \wbcell No run reported & \wbcell 195 goals from 2026-11-21 to 11-27; 163 succeeded \\
         \bottomrule
     \end{tabular}
     \caption{\small{The two whole-body routes in \texttt{walkie-ros}. The hand errors are not directly
@@ -1349,20 +1354,22 @@ item above does not apply to it. It has the following limitations of its own:
           a view limit of 0.61\,rad between the head camera's axis and the target, with the poses in view
           tried first, reduce the turn. A goal that no pose in view reaches still falls back to the other
           poses with only a warning. The view limit is also the main reason the full-body DLS goal is
-          rejected. On the robot the DLS goal was rejected 28 times and used 6 times, mostly for a target
-          0.644--1.064\,rad off the camera's axis. In a simulated batch in the Chulapat~14 world it was
-          rejected in all six scenes that moved the base, five times for the view limit and once for a
-          collision.
+          rejected. On the robot the DLS goal was rejected 28 times before planning, 19 of them for a
+          target 0.644--1.064\,rad off the camera's axis, and was planned 7 times. In a simulated batch
+          in the Chulapat~14 world it was rejected in all six scenes that moved the base, five times for
+          the view limit and once for lack of clearance.
     \item The values of the scripted pick (stand-off pose, grasp depth and lift height) were tuned on
           the simulated water bottle. The side grasp of the team's agent uses the same values (stand-off
           0.65\,m back and 0.20\,m to the side, grasp depth 0.06\,m, lift 0.10\,m). From 2026-11-21 to
           2026-11-27 the agent picked a bottle in 13 of 26 attempts and a cup in 6 of 9 on the robot,
           counting the attempts that passed the skill's checks (Table~\ref{tab:app_real_picks}). The objects
-          were located by the team's vision and object-memory nodes rather than GraspNet. No object of the
+          were located by the team's vision and object-memory nodes, and the grasp came from these fixed
+          values rather than from GraspNet. No object of the
           core set (Table~\ref{tab:objects}) has been picked on the robot.
     \item On the robot, 14 of the 195 whole-body goals were aborted by the base follower, mostly because
-          the base did not move under its commands, and 18 failed in planning. The gripper check found the
-          object held in 18 of 19 grasps after an arm-only reach, but in 3 of 7 after a sampled base move.
+          the base did not move under its commands, and 18 failed in planning. The commander's grasp check
+          found the object held in 18 of 19 closes after a successful arm-only reach, but in 3 of 7 after a
+          successful reach with a sampled base pose.
 \end{itemize}
 
 % ============================================================
@@ -1958,15 +1965,17 @@ again passed all nine steps, the base drove 1.05\,m and 1.09\,m in two of its go
 error was 15.0\,mm, and the collision monitor slowed the base four times without stopping it.
 
 % Sources: robot logs of 2026-11-21..27 (move_group and commander ~/.ros/log, agent tool log), scanned
-% by /var/tmp/wr-dls-notes/real-robot/logscan2.py and pickscan.py; settle errors in settle.txt there;
+% by /var/tmp/wr-dls-notes/real-robot/logscan3.py and pickscan.py/pickscan2.py (outputs in *.out
+% there); settle errors in settle.txt there;
 % figure from plot_real_reaches.py. Commits: wr-stack 7c80721, ab88dd6, 9306a9e, 1b2e4ea, e1c40f3.
 \paragraph{Whole-body goals on the robot.}
 Between 21 and 27 November 2026, the commander's whole-body goals ran on the real Walkie, including
 the stage in which the base, the lift and an arm move together. The goals came from hand targets set
-in RViz and from the task agent's \texttt{pick\_object} skill. Of 195 reach requests, 163 succeeded
-(Figure~\ref{fig:real}a, Table~\ref{tab:app_real_reaches}). In 46 of them the arm and the lift reached
-the target with the base fixed. In 111 the base moved to a sampled pose, with a median travel of
-0.39\,m on 21 November and 0.52\,m on 22 November, and at most 3.37\,m. In 6, a full-body DLS goal
+in RViz and from the task agent's \texttt{pick\_object} skill. Of 195 reach requests that ended in
+success or failure, 163 succeeded (Figure~\ref{fig:real}a, Table~\ref{tab:app_real_reaches}); three
+more were cancelled by their caller. In 46 of the successes the arm and the lift reached the target with the
+base fixed. In 111 the base moved to a sampled pose, with a median planned base travel of 0.39\,m on
+21 November and 0.52\,m on 22 November, and at most 3.37\,m. In 6, a full-body DLS goal
 moved the base, the lift and the arm together. This goal, deployed on 23 November, is tried before the
 sampled poses and is rejected when the target ends more than 0.61\,rad off the head camera's axis. In
 the 117 successful goals that moved the base, the base follower ended a median of 5\,mm from the plan's
@@ -1976,9 +1985,11 @@ robot's own localisation, not an external reference. The hand error on the robot
 
 Of the 32 failed requests, 14 were aborted by the base follower during execution, 11 of them because
 the base did not move under its commands, and 18 failed in planning
-(Table~\ref{tab:app_real_failures}). The full-body DLS goal was used 6 times and rejected 28 times.
-Most rejections were for the view limit, with the target 0.644--1.064\,rad off the camera axis; the
-rest were for a collision or for the idle arm. In simulation, the same goal was rejected in all six
+(Table~\ref{tab:app_real_failures}). The full-body DLS goal was planned 7 times: 6 of these goals
+succeeded and 1 was aborted by the base follower. It was rejected before planning 28 times, and the
+sampled poses were tried instead: 19 times for the view limit, with the target 0.644--1.064\,rad off
+the camera axis, 5 times because the idle arm was in the way and 4 times for lack of clearance. In
+simulation, the same goal was rejected in all six
 base-moving scenes of the Chulapat~14 room (Section~\ref{sec:exec_eval}).
 
 \paragraph{Picks through the task agent.}
@@ -1989,16 +2000,19 @@ in, closes the gripper and lifts the object by 0.10\,m. The grasp pose comes fro
 object label, not from GraspNet. The skill picked a bottle in 13 of 26 attempts and a cup in 6 of 9,
 19 of 35 in total, or 54\,\% with a 95\,\% Wilson interval of 38--70\,\%
 (Table~\ref{tab:app_real_picks}). Its checks refused a further 30 calls, and 9 calls were cancelled.
-Successful picks took 54--88\,s, with a median of 66\,s for the bottle and 68\,s for the cup. The
-gripper check after a close, a finger gap between 0.005 and 0.044\,m, found an object in 18 of 19
-closes after an arm-only reach, but in only 3 of 7 after a reach with a sampled base pose. No object
+Successful picks took 54--88\,s, with a median of 66\,s for the bottle and 67\,s for the cup. The
+commander's grasp check counts a close as holding an object when the finger stops between 0.005 and
+0.044\,m open. Of the closes that followed a successful whole-body reach, it found an object in 18 of
+19 after a successful
+arm-only reach, but in only 3 of 7 after a successful reach with a sampled base pose. No object
 of the core set has been picked on the robot.
 
 \paragraph{Sim-to-real differences.}
-On 21 November an arm hit objects and the hardware emergency stop was pressed; every arm link was then
+On 21 November an arm hit objects and the hardware emergency stop was pressed; the arm links were then
 padded by 3\,cm against sensed obstacles. On 22 November the base moved jerkily, and the base follower
-was given a jerk-limited (Ruckig) ramp. On 23 November the full-body DLS goal was deployed, the planned
-lift acceleration was set to 0.2\,m/s$^2$, and the arm groups' velocity scaling to 1.0. These runs do
+was given a jerk-limited (Ruckig) ramp. On 23 November the full-body DLS goal was deployed, the lift's
+acceleration limit was set to 0.2\,m/s$^2$ in MoveIt's joint limits and in the default of the lift's
+launch file, and the arm groups' velocity scaling to 1.0. These runs do
 not measure goal G3: no core object was used (the cup belongs to the stretch tier), the grasp poses do
 not come from GraspNet, and the attempts do not follow the trial protocol of
 Section~\ref{sec:eval_goals}.
@@ -2055,8 +2069,9 @@ The implementation and evaluation of the selected VLA models are ongoing. Furthe
             Sections~\ref{sec:ik}--\ref{sec:planning}, \ref{sec:commander_results}, \ref{sec:real} \\
         O3. Navigate-and-grasp pipeline & Scripted pick in simulation: Nav2 drive, whole-body reach,
             grasp and lift of a water bottle, from the bottle's ground-truth pose; on the robot, the task
-            agent's pick of a bottle or a cup located by \texttt{walkie-vision}, 19 of 35 successful;
-            GraspNet server built, not connected; object set not yet modelled &
+            agent's pick of a bottle or a cup located by \texttt{walkie-vision}, 19 of the 35 attempts
+            that passed its checks successful; GraspNet server built, not connected; of the core set,
+            only the Pringles can has a simulated model &
             Sections~\ref{sec:graspnet}, \ref{sec:pick}, \ref{sec:real} \\
         O4. Evaluation & Component benchmarks only: IK (200 targets), execution (15 trials), commander
             demonstrations, scripted picks; no navigate-and-grasp trial on the object set; no comparison
@@ -2090,7 +2105,7 @@ on the robot, a cup from the stretch tier was also picked.
         G2 & Scripted bottle pick: 13 of 17 runs (earlier version) and 3 of 6 (with checks), from a
             stand-off pose rather than from 3\,m (Section~\ref{sec:pick}) \\
         G3 & Not met: no trial on the core objects. On the robot, the task agent picked a bottle in 13 of 26
-            attempts and a cup in 6 of 9, with fixed grasp poses per object label rather than GraspNet, outside
+            attempts and a cup in 6 of 9, with fixed grasp settings per object label rather than GraspNet, outside
             the trial protocol (Section~\ref{sec:real}) \\
         G4 & Hand 10.8--13.8\,mm and base within 1.7\,mm in the execution benchmark; 13.3--21.7\,mm largest
             hand error per commander demonstration run (Sections~\ref{sec:exec_eval},
@@ -2132,7 +2147,7 @@ rejects colliding IK solutions and compares up to eight base poses, but it keeps
 TRAC-IK~\cite{tracik} solution per base pose, so it explores the goal set only through the base.
 Since 23 November, a full-body DLS goal, which solves the base, the lift and the arm together, is tried
 before the sampled poses; it is rejected when the target ends more than 0.61\,rad off the head
-camera's axis. On the robot it was used 6 times and rejected 28 times, mostly for that view limit, and
+camera's axis. On the robot it led to 6 successful goals and was rejected 28 times, 19 of them for that view limit, and
 in simulation it was rejected in all six base-moving scenes of the Chulapat~14 room.
 When the collision monitor stopped the base in simulation, the whole motion missed its 0.5\,s stop
 target in four of seven runs, by up to 0.09\,s of simulated time, on the lift or the arm; the base
@@ -2146,12 +2161,12 @@ located the object with \texttt{walkie-vision} and the object memory but took th
 settings per object label, so grasp generation has not been part of any pick. On the robot, 32 of 195
 whole-body goals failed: the base follower aborted 14, mostly because the base did not move under its
 commands, and 18 failed in planning. On the first day an arm hit objects and the hardware emergency
-stop was pressed. The gripper check found an object in 18 of 19 closes after an arm-only reach, but
+stop was pressed. The commander's grasp check found an object in 18 of 19 closes after a successful arm-only reach, but
 in only 3 of 7 after a reach with a sampled base pose. Finally, the comparison with the sequential baseline (G5) has not been
 run, so the whole-body route has not yet been shown to perform better than it.
 
 \paragraph{Remaining work.}
-In order of the evaluation goals: model the core object set in simulation and buy the physical set;
+In order of the evaluation goals: model the rest of the core object set in simulation and buy the physical set;
 connect the GraspNet server to the whole-body pick; run the navigate-and-grasp trials from a start at
 least 3\,m away with collisions counted (G1, G2) and the accuracy measurements (G4); run the sequential
 baseline on the same trials (G5); select and implement the path-planning method
@@ -2174,7 +2189,8 @@ stretch goal outside the main topic.
 
 The components of the whole-body branch are built and tested in simulation, and the commander's
 whole-body goals have run on the real robot: 163 of 195 succeeded between 21 and 27 November 2026,
-and the team's task agent picked a bottle or a cup in 19 of 35 attempts. A whole-body IK solver
+and the team's task agent picked a bottle or a cup in 19 of the 35 attempts that passed its checks.
+A whole-body IK solver
 was developed from the pseudoinverse to a stacked damped least-squares solve with null-space posture
 and base tasks, and transferred to the full Walkie simulation with kinematics taken from the robot
 description. Its solutions are executed as one whole-body MoveIt plan, with the base ending within

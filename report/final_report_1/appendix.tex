@@ -350,7 +350,9 @@ for the other.
 The data below are taken from the logs that the commander, the base follower and the team's task agent
 wrote on the robot computer between 21 and 27 November 2026 (Section~\ref{sec:real}). A reach request
 is one whole-body goal sent to \texttt{whole\_body\_left} or \texttt{whole\_body\_right}, from the
-hand target in RViz or from the agent's \texttt{pick\_object} skill.
+hand target in RViz or from the agent's \texttt{pick\_object} skill, that ended in success or failure.
+Three goals cancelled by their caller, and goals the commander rejected on receipt, are not counted.
+Base travel is the planned length of the base path.
 
 \begin{table}[H]
     \centering
@@ -393,7 +395,8 @@ hand target in RViz or from the agent's \texttt{pick\_object} skill.
         \quad Last plan rejected for turning the base by 5.6--6.1\,rad for a small heading change & 3 \\
         \bottomrule
     \end{tabular}
-    \caption{\small{Failed whole-body reach requests on the real robot.}}
+    \caption{\small{Failed whole-body reach requests on the real robot. One of the execution failures, on
+    23 November, followed a full-body DLS goal; the other 13 followed a sampled base pose.}}
     \label{tab:app_real_failures}
 \end{table}
 
