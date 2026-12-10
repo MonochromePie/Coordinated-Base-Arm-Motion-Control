@@ -41,24 +41,36 @@
     \centering
     \small
     \renewcommand{\arraystretch}{1.2}
+    \newcommand*{\repocell}{\raggedright\let\\\tabularnewline}
     \begin{tabular}{p{0.33\linewidth} p{0.60\linewidth}}
         \toprule
         Repository & Contents \\
         \midrule
         \vidlink{https://github.com/MonochromePie/Coordinated-Base-Arm-Motion-Control}{Coordinated-Base-Arm-Motion-Control}
-            & IK solver and its versions (\texttt{walker\_robot/}), offline benchmark (\texttt{benchmark/}),
+            & \repocell IK solver and its versions (\texttt{walker\_robot/}), offline benchmark (\texttt{benchmark/}),
               scenario playback (\texttt{ik\_sim/}), Walker MuJoCo models, and these reports (\texttt{report/}) \\
         \vidlink{https://github.com/EIC-Robocup-2026/walkie-ros}{walkie-ros}
-            & Walkie robot software: description and MuJoCo model, Nav2, MoveIt configuration with the
-              \texttt{whole\_body} group and executor, named worlds, and the full-body IK tool and
-              execution benchmark (\texttt{full\_body\_ik/}). Branch \texttt{feat/moveit-full-body}
-              (\texttt{1da4535}) adds the commander's whole-body goals and the launch file and guide
-              for the real robot; \texttt{feat/sim-bottle-pick} (\texttt{e31c1bf}) builds on it and
-              adds the scripted bottle pick. The \texttt{perception/} package holds the GraspNet grasp
-              server (Section~\ref{sec:graspnet}) \\
+            & \repocell Walkie robot software: description and MuJoCo model, Nav2, MoveIt configuration with the
+              \texttt{whole\_body} group and executor, and named worlds. Branch
+              \texttt{feat/full-body-control} (\texttt{4517935}) holds the full-body IK tool
+              (\texttt{full\_body\_ik/}); the execution benchmark script is not committed. Branch
+              \texttt{feat/moveit-full-body} (\texttt{1da4535}) adds the commander's whole-body goals and
+              the launch file and guide for the real robot. The robot ran later commits of
+              \texttt{feat/sim-bottle-pick}, up to \texttt{f2dac59} (not yet pushed), which add the
+              full-body DLS goal, the camera view limit, the 3\,cm arm padding and the smoothed base
+              follower; the published head of that branch (\texttt{a475236}) builds on
+              \texttt{feat/moveit-full-body} and adds the scripted bottle pick. The \texttt{perception/}
+              package holds the GraspNet grasp server (Section~\ref{sec:graspnet}) \\
         \vidlink{https://github.com/EIC-Robocup-2026/walkie-vision}{walkie-vision}
-            & Perception from the head camera: people, and open-vocabulary objects with YOLOE. Branch
-              \texttt{feat/scene-graph-prep} (\texttt{ad7c833}) \\
+            & \repocell Perception from the head camera: people, and open-vocabulary objects with YOLOE. Branch
+              \texttt{feat/scene-graph-prep} (\texttt{5c7b413}) \\
+        \vidlink{https://github.com/EIC-Robocup-2026/walkie-database}{walkie-database}
+            & \repocell Object memory that the task agent queries for an object's last seen pose. Branch
+              \texttt{feat/scene-graph-prep-fix-moved} (\texttt{16521e2}); the robot ran a later,
+              unpublished commit \\
+        \vidlink{https://github.com/EIC-Robocup-2026/walkie-agent-ros}{walkie-agent-ros}
+            & \repocell The team's task agent, whose pick skill sent the whole-body goals on the robot
+              (Section~\ref{sec:real}). Branch \texttt{feat/mahoraga-demo} (\texttt{8ee1b5e}) \\
         \bottomrule
     \end{tabular}
     \caption{\small{Code repositories.}}
@@ -72,7 +84,8 @@ uv run benchmark/run_benchmark.py    # experiments A, B, C
 uv run ik_sim/run_ik_sim.py B --record    # playback + keyframes
 \end{verbatim}
 
-\paragraph{Execution benchmark (Section~\ref{sec:exec_eval}).} From the root of walkie-ros, each command
+\paragraph{Execution benchmark (Section~\ref{sec:exec_eval}).} The benchmark script is not yet committed
+to walkie-ros; with it placed in \texttt{full\_body\_ik/}, from the root of walkie-ros, each command
 in its own terminal:
 \begin{verbatim}
 pixi run ros2 run rmw_zenoh_cpp rmw_zenohd
@@ -334,4 +347,80 @@ for the other.
 \section{Real-Robot Experiment Data}
 \label{app:real}
 
-\tbc
+The data below are taken from the logs that the commander, the base follower and the team's task agent
+wrote on the robot computer between 21 and 27 November 2026 (Section~\ref{sec:real}). A reach request
+is one whole-body goal sent to \texttt{whole\_body\_left} or \texttt{whole\_body\_right}, from the
+hand target in RViz or from the agent's \texttt{pick\_object} skill.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lcccccc}
+        \toprule
+        Day & Requests & \shortstack{Base moved,\\sampled pose} & \shortstack{Base moved,\\DLS goal} &
+        \shortstack{Base\\fixed} & \shortstack{Failed,\\execution} & \shortstack{Failed,\\planning} \\
+        \midrule
+        21 Nov & 88 & 48 & 0 & 21 & 6 & 13 \\
+        22 Nov & 54 & 41 & 0 & 7 & 5 & 1 \\
+        23 Nov & 30 & 14 & 5 & 7 & 3 & 1 \\
+        24 Nov & 18 & 7 & 0 & 8 & 0 & 3 \\
+        27 Nov & 5 & 1 & 1 & 3 & 0 & 0 \\
+        \midrule
+        Total & 195 & 111 & 6 & 46 & 14 & 18 \\
+        \bottomrule
+    \end{tabular}
+    \caption{\small{Whole-body reach requests on the real robot. The three middle columns count the
+    successful reaches by how the target was reached. The full-body DLS goal was deployed on 23
+    November.}}
+    \label{tab:app_real_reaches}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{p{0.55\linewidth}c}
+        \toprule
+        Failure & Count \\
+        \midrule
+        \multicolumn{2}{l}{\emph{Execution, aborted by the base follower (14)}} \\
+        \quad Stall check: base 3.9--11.8\,cm behind the plan & 11 \\
+        \quad Base did not settle (4.1 and 4.3\,cm off) & 2 \\
+        \quad Tracking error of 0.25\,m (21 November) & 1 \\
+        \multicolumn{2}{l}{\emph{Planning (18)}} \\
+        \quad No usable base pose; no sampled pose had an IK solution & 7 \\
+        \quad No usable base pose; IK solutions on a joint limit or in collision & 3 \\
+        \quad No acceptable plan from any sampled pose & 5 \\
+        \quad Last plan rejected for turning the base by 5.6--6.1\,rad for a small heading change & 3 \\
+        \bottomrule
+    \end{tabular}
+    \caption{\small{Failed whole-body reach requests on the real robot.}}
+    \label{tab:app_real_failures}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lccc}
+        \toprule
+        Outcome of \texttt{pick\_object} & Bottle & Cup & Total \\
+        \midrule
+        Picked, lifted and brought both arms home & 13 & 6 & 19 \\
+        Hand closed on nothing & 3 & 2 & 5 \\
+        Object lost after the lift & 2 & 0 & 2 \\
+        No base pose: object out of reach from where Nav2 stopped & 3 & 0 & 3 \\
+        No path for the pre-grasp move of the arm and the lift & 2 & 1 & 3 \\
+        Base follower stall abort & 1 & 0 & 1 \\
+        Pose goal rejected by the commander (21 November) & 2 & 0 & 2 \\
+        \midrule
+        Attempts that passed the skill's checks & 26 & 9 & 35 \\
+        \midrule
+        Refused by the skill's checks & 20 & 10 & 30 \\
+        Cancelled (Nav2 cancel or operator stop) & 6 & 3 & 9 \\
+        \bottomrule
+    \end{tabular}
+    \caption{\small{Picks through the task agent on the real robot. Of the 30 refusals, 13 were for the
+    object's estimated width at the grasp, 7 for arms not in a pose safe for driving, 9 for a stale,
+    moving or missing object in the object memory, and 1 for an object out of reach. Successful picks
+    took 54--88\,s from the call to the return of both arms.}}
+    \label{tab:app_real_picks}
+\end{table}
