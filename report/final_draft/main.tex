@@ -1385,7 +1385,7 @@ whole-body execution reproduces the IK solution on the simulated robot. Each tri
 6D target that requires the base to move: the hand poses of a virtual robot whose base is displaced
 0.25--0.6\,m from the current pose (heading within $\pm90^\circ$ of the robot's, yaw change within
 $\pm0.5$\,rad), with the lift changed by up to 0.15\,m and each arm joint perturbed by up to 0.3\,rad
-around the rest posture. The IK is iterated from the robot's state, as the tool does, until both hands
+around the rest posture. The IKgit add report/final_draft/main.tex report/final_draft/main.pdf is iterated from the robot's state, as the tool does, until both hands
 are within 1\,mm and 0.01\,rad, and the solution is executed with a whole-body plan. One second after
 the executor reports completion, the hand errors to the targets and the base error to the IK base pose
 are measured from \texttt{/joint\_states} and TF with the MJCF forward kinematics. Before each trial,

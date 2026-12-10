@@ -1,7 +1,7 @@
 % ============================================================
 % Capstone Project Final Report
-% Whole-Body Navigation and Grasping for a Mobile Manipulator:
-% Coordinated Base--Arm Control and Vision-Language-Action Policies
+% Coordinated Whole-Body Control of a Mobile Manipulator
+% for Navigation and Grasping
 %
 % Build: ltx report/final_report_1/main.tex  (pdfLaTeX + BibTeX)
 %        or ./report/build.sh report/final_report_1/main.tex
@@ -85,8 +85,8 @@
 
 {\large\bfseries Topic\par}
 \vspace{0.10in}
-{\large Whole-Body Navigation and Grasping for a Mobile Manipulator:\\
-Coordinated Base--Arm Control and Vision-Language-Action Policies\par}
+{\large Coordinated Whole-Body Control of a Mobile Manipulator\\
+for Navigation and Grasping\par}
 
 \vspace{0.55in}
 
@@ -124,10 +124,10 @@ manipulator, with an omnidirectional base, a vertical lift and two 7-DOF arms, a
 whole-body system that travels at least 3\,m through a furnished room, avoids every obstacle on the
 way, and grasps and lifts a target object, with the base, the lift and the arm coordinated by one
 planner in the final approach. Success is measured on a fixed object set taken from the
-RoboCup@Home \emph{Known Objects}: four worldwide-available common objects (a Red Bull can, a red
-Pringles can, a solved Rubik's cube and a Colgate toothpaste box) and bags form the committed scope;
-tableware, cutlery, trays, a fragile object and a laundry basket are stretch goals; and deformable
-objects and laundry are assigned to a separate Vision-Language-Action (VLA) branch. A whole-body
+RoboCup@Home \emph{Known Objects}: four worldwide-available common objects (a soda can, a red
+Pringles can, a solved Rubik's cube and a toothpaste box) form the committed scope; bags, tableware,
+cutlery, trays, a fragile object and a laundry basket are stretch goals. A Vision-Language-Action
+(VLA) branch is a further stretch goal outside the main topic. A whole-body
 inverse kinematics (IK) solver was developed for the 18-DOF robot, from the Jacobian pseudoinverse to
 a stacked two-hand damped least-squares solve in which the arm posture and the base position are
 secondary tasks in the null space of the hand targets. In offline benchmarks on 200 random targets,
@@ -143,7 +143,7 @@ earlier version and 3 of 6 runs with stricter checks. Grasp poses for the object
 a GraspNet-1Billion grasp server, which is implemented but not yet connected to the whole-body pick.
 No whole-body motion has yet run on the real robot. The full navigate-and-grasp trials on the object
 set, their comparison with the sequential approach, the path-planning layer, the real-robot
-evaluation and the VLA branch are in progress.
+evaluation are in progress.
 
 \clearpage
 \tableofcontents
@@ -183,12 +183,12 @@ object out of reach. When the base, the lift and the arms are treated as one sys
 trade base motion against arm motion in the final approach and recover from an imperfect stop by
 moving the base instead of failing the grasp.
 
-Some household tasks, such as folding laundry, involve deformable objects whose state is hard to
-model explicitly. For these, learned Vision-Language-Action (VLA) policies, which map images and
-language directly to actions~\cite{kawaharazuka2025vla,uddin2025vla}, are a better fit than
-geometric planning. The project therefore has two branches: coordinated whole-body control for rigid
-objects with explicit grasp poses, which is its main subject, and a VLA branch for deformable
-objects, developed separately (Section~\ref{sec:vla}).
+The topic of this project is coordinated whole-body manipulation. Some household tasks, such as
+folding laundry, involve deformable objects whose state is hard to model explicitly, and learned
+Vision-Language-Action (VLA) policies, which map images and language directly to
+actions~\cite{kawaharazuka2025vla,uddin2025vla}, may suit them better than geometric planning. A VLA
+branch is therefore kept as a stretch goal, developed separately (Section~\ref{sec:vla}); it is not
+part of the main objective, and its task is folding laundry: folding a T-shirt into a square.
 
 The project was proposed as a comparison between a classical approach and a VLA approach to
 mobile-manipulator grasping, and was later extended with a language-model agent that sequenced
@@ -210,7 +210,7 @@ Section~\ref{sec:exec_eval} evaluates how accurately whole-body solutions are ex
 Section~\ref{sec:commander_results} reports the commander's whole-body goals in simulation, and
 Section~\ref{sec:pick} a scripted pick built on the commander. Section~\ref{sec:planning} covers the
 path-planning work in progress (the RRT family), Section~\ref{sec:real} the preparation for
-whole-body tests on the real robot, and Section~\ref{sec:vla} the VLA branch.
+whole-body tests on the real robot, and Section~\ref{sec:vla} the VLA branch, a stretch goal.
 Section~\ref{sec:discussion} compares the outcomes so far with the objectives and evaluation goals,
 and Section~\ref{sec:conclusion} concludes.
 
@@ -256,9 +256,8 @@ of the goal (Sections~\ref{sec:walkie} and~\ref{sec:commander}).
   \item \textbf{Evaluation.} Evaluate the pipeline in simulation and on the real Walkie against the
         evaluation goals of Section~\ref{sec:eval_goals}, including a comparison with the sequential
         approach (drive, stop, then plan the arm alone).
-  \item \textbf{VLA branch.} Deploy Vision-Language-Action models on a physical robot arm and evaluate
-        their effectiveness and their robustness to variations in the camera observations
-        (Section~\ref{sec:vla}), with deformable objects and laundry as the target tasks.
+  \item \textbf{VLA branch (stretch, not promised).} Fold laundry with a Vision-Language-Action
+        policy: fold a T-shirt into a square (Section~\ref{sec:vla}).
 \end{enumerate}
 
 \subsection{Scope: Target Object Set}
@@ -269,13 +268,14 @@ rules~\cite{robocupathome_rules}, the competition in which Walkie is used (Secti
 Each category is assigned to one of four tiers (Table~\ref{tab:objects}):
 \begin{itemize}
   \item \textbf{Core scope (committed).} The four \emph{Common Objects}, which are available
-        worldwide, and \emph{Bags}. The project is judged on these.
-  \item \textbf{Stretch (not promised).} Tableware, cutlery, trays, a fragile object and a laundry
-        basket. They are attempted only if the core goals are met and time allows. Trays and the
+        worldwide: a soda can, a red Pringles can, a solved Rubik's cube and a toothpaste box. The
+        project is judged on these.
+  \item \textbf{Stretch (not promised).} Bags, tableware, cutlery, trays, a fragile object and a
+        laundry basket. They are attempted only if the core goals are met and time allows. Trays and the
         laundry basket need both hands, which only the \texttt{full\_body\_ik} route plans today
         (Section~\ref{sec:walkie}).
-  \item \textbf{VLA branch.} Deformable objects and laundry, which have no fixed shape for a grasp
-        planner to work with.
+  \item \textbf{VLA branch (stretch).} Folding laundry: a T-shirt folded into a square. A T-shirt has no
+        fixed shape for a grasp planner to work with.
   \item \textbf{Out of scope.} Pourable, heavy (1.0--1.5\,kg) and tiny objects.
 \end{itemize}
 
@@ -288,13 +288,13 @@ Each category is assigned to one of four tiers (Table~\ref{tab:objects}):
         \toprule
         Tier & Category & Items in the set & Grasp \\
         \midrule
-        \objcell Core & \objcell Common objects & \objcell Red Bull can; red Pringles can (Original);
-            solved Rubik's cube; Colgate toothpaste box & \objcell One hand, side grasp (cans) or top
+        \objcell Core & \objcell Common objects & \objcell Soda can (such as a Red Bull can); red
+            Pringles can (Original); solved Rubik's cube; toothpaste box (such as Colgate) & \objcell One hand, side grasp (cans) or top
             or side grasp (cube, box) \\
-        \objcell Core & \objcell Bags & \objcell Paper shopping bag with stiff vertical handles;
+        \midrule
+        \objcell Stretch & \objcell Bags & \objcell Paper shopping bag with stiff vertical handles;
             lightweight tote bag with stiff vertical handles & \objcell One hand, on the handle,
             from above \\
-        \midrule
         \objcell Stretch & \objcell Tableware & \objcell Dish (plate); bowl; cup or mug; napkin &
             \objcell One hand; dish by its rim \\
         \objcell Stretch & \objcell Cutlery & \objcell Fork; knife; spoon & \objcell One hand, from above \\
@@ -304,8 +304,7 @@ Each category is assigned to one of four tiers (Table~\ref{tab:objects}):
         \objcell Stretch & \objcell Laundry basket & \objcell Wide, lightweight laundry basket &
             \objcell Both hands \\
         \midrule
-        \objcell VLA & \objcell Deformable object & \objcell Cloth (towel) & \objcell VLA policy \\
-        \objcell VLA & \objcell Laundry & \objcell T-shirt to be folded & \objcell VLA policy \\
+        \objcell VLA (stretch) & \objcell Laundry & \objcell T-shirt, folded into a square & \objcell VLA policy \\
         \midrule
         \objcell Out & \objcell Pourable, heavy, tiny & \objcell Cereal box; 1.0--1.5\,kg object;
             strawberry or dice & \objcell -- \\
@@ -360,9 +359,9 @@ trials use a stand-off distance of 0.90\,m, from which the arm alone usually can
         \goalcell G1 & \goalcell Navigation & \goalcell Path of at least 3\,m past at least one obstacle;
             no collision in any trial & \goalcell Core \\
         \goalcell G2 & \goalcell Grasp, simulation & \goalcell At least 80\,\% success over 20 trials per
-            common object (80 trials); at least 60\,\% over 10 trials per bag & \goalcell Core \\
+            common object (80 trials) & \goalcell Core \\
         \goalcell G3 & \goalcell Grasp, real robot & \goalcell At least 60\,\% success over 10 trials per
-            common object (40 trials); bags reported & \goalcell Core \\
+            common object (40 trials) & \goalcell Core \\
         \goalcell G4 & \goalcell Accuracy & \goalcell Median hand error at the pre-grasp pose at most
             20\,mm; base within 2\,cm and 2$^\circ$ of its planned pose (simulation) & \goalcell Core \\
         \goalcell G5 & \goalcell Against the baseline & \goalcell 30 trials per approach on the same
@@ -370,8 +369,7 @@ trials use a stand-off distance of 0.90\,m, from which the arm alone usually can
             travel reported & \goalcell Core \\
         \goalcell G6 & \goalcell Stretch objects & \goalcell At least 50\,\% success over 10 trials per item
             in simulation; trays and laundry basket with both hands & \goalcell Stretch \\
-        \goalcell G7 & \goalcell VLA & \goalcell Success rate on the cloth and T-shirt tasks with nominal
-            and perturbed camera views (Section~\ref{sec:vla}) & \goalcell VLA \\
+        \goalcell G7 & \goalcell VLA & \goalcell Success rate of folding a T-shirt into a square; target to be set (Section~\ref{sec:vla}) & \goalcell Stretch (VLA) \\
         \bottomrule
     \end{tabular}
     \caption{\small{Evaluation goals. The core goals G1--G5 define whether the main objective is met.}}
@@ -450,8 +448,9 @@ in the head camera's view and segments its point cloud. A GraspNet grasp server 
 grasp and pre-grasp poses. Nav2 drives the base across the room with the arms stowed, and within
 about 1\,m of the goal the whole-body planner takes over: it chooses a goal configuration for the base,
 the lift and the arm, plans one collision-checked trajectory for all of them, and executes it. The
-robot's controllers are the same in simulation and on the real robot. The VLA branch is developed
-separately on an SO-101 arm (Section~\ref{sec:vla}) and does not share this pipeline.
+robot's controllers are the same in simulation and on the real robot. The VLA branch, a stretch
+goal, is developed separately on an SO-101 arm (Section~\ref{sec:vla}) and does not share this
+pipeline.
 
 \begin{figure}[H]
     \centering
@@ -486,10 +485,10 @@ separately on an SO-101 arm (Section~\ref{sec:vla}) and does not share this pipe
 
 \subsection{Task Allocation Between Whole-Body Control and VLA}
 
-Rigid objects with a clear grasp pose are handled by model-based whole-body control, which reaches a
-geometric goal with collision checking and reports an explicit failure. Deformable objects, whose
-shape changes with every contact, have no fixed grasp pose and are handled by a VLA policy that learns
-the task from demonstrations (Table~\ref{tab:routing}).
+Every object of the core and stretch tiers is rigid, with a clear grasp pose, and is handled by
+model-based whole-body control, which reaches a geometric goal with collision checking and reports an
+explicit failure (Table~\ref{tab:routing}). A T-shirt changes shape with every contact and has no
+fixed grasp pose, so folding laundry goes to the VLA branch, a stretch goal.
 
 \begin{table}[H]
     \centering
@@ -497,13 +496,13 @@ the task from demonstrations (Table~\ref{tab:routing}).
     \renewcommand{\arraystretch}{1.2}
     \begin{tabular}{p{0.44\linewidth} p{0.44\linewidth}}
         \toprule
-        Whole-body control & VLA \\
+        Whole-body control & VLA (stretch) \\
         \midrule
-        Common objects and bags (core) & Cloth (deformable object) \\
-        Tableware, cutlery, fragile object (stretch) & Folding a T-shirt (laundry) \\
+        Common objects (core) & Folding a T-shirt into a square \\
+        Bags, tableware, cutlery, fragile object (stretch) & \\
         Trays and laundry basket, two hands (stretch) & \\
         \midrule
-        Rigid objects, explicit grasp poses & Deformable objects, continuous contact \\
+        Rigid objects, explicit grasp poses & Deformable object, continuous contact \\
         \bottomrule
     \end{tabular}
     \caption{\small{Tasks of each branch, from the object set of Table~\ref{tab:objects}.}}
@@ -1012,7 +1011,7 @@ taken per control cycle, so this is not a bottleneck.
 The Walker model was a stand-in: its arms are mounted differently from Walkie's and link 3--4 is
 0.154\,m instead of 0.204\,m, so its DH tables do not describe the real robot. This section describes
 how the solver was moved onto the full Walkie simulation and how its solutions are executed with the
-robot's existing navigation and manipulation stacks (Fig.~\ref{fig:pipeline}). The implementation is
+robot's existing navigation and manipulation stacks. The implementation is
 the \texttt{full\_body\_ik} tool in \texttt{walkie-ros}.
 
 \subsection{Kinematic Model from the Robot Description}
@@ -1066,117 +1065,30 @@ set with sliders (in the map frame or relative to the base) or by dragging them 
 check boxes choose which base groups (planar position, heading, lift) the solver may use. The preview
 is synchronised with the real robot state from \texttt{/joint\_states} and the TF transform
 \texttt{map}$\to$\texttt{base\_footprint}, and it can load the same named world as the simulator.
-Only when \textbf{Execute} is pressed is the solution sent to the robot.
+Only when \textbf{Execute} is pressed is the solution sent to the robot. MoveIt then plans the base,
+the lift and both arms as one collision-checked whole-body motion, and a dedicated executor runs it,
+tracking the base and the arms on one clock (a farther base goal is first approached with Nav2).
 
 \begin{figure}[H]
     \centering
-    \figplaceholder{0.85\linewidth}{6cm}
-    \caption{\small{Full-body IK tool on Walkie: control window and MuJoCo preview with targets, next to
-    the simulated robot in the Chulapat~14 world.}}
+    \begin{subfigure}[c]{0.40\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fbik_control.png}
+        \caption{Control window}
+    \end{subfigure}\hfill
+    \begin{subfigure}[c]{0.57\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{fbik_preview.png}
+        \caption{MuJoCo preview of the IK solution}
+        \par\medskip
+        \includegraphics[width=\linewidth]{fbik_sim.png}
+        \caption{Simulated robot in MuJoCo}
+    \end{subfigure}
+    \caption{\small{Full-body IK tool on Walkie in the Chulapat~14 world. (a) Targets for both hands in the
+    map frame or relative to the base, the base groups the IK may move (planar position, heading, lift),
+    and \textbf{Execute}. (b) The kinematic-only preview robot, synchronised with the simulated robot, with
+    the hand targets drawn as frames. (c) The simulated robot in the living room, seen from above.}}
     \label{fig:tool}
-\end{figure}
-\pending{Screenshot of the tool (control window + preview + simulator) for Fig.~\ref{fig:tool}, and a
-link to a demonstration video.}
-
-\subsection{Execution Through Nav2 and MoveIt}
-
-The IK solution $\mathbf{q}^{*}$ is a goal configuration, not a trajectory: it says where the base,
-lift and arms should end, but not how to get there without collisions.
-
-The execution described here uses Nav2 and MoveIt (with its default RRT-Connect planner) as a testing
-ground. They provide working collision checking and motion planning on the full robot, so the IK
-solutions and the whole-body executor can be tested in the simulator while the path-planning method is
-still being researched (Section~\ref{sec:planning}). They are used for experimentation and are not the
-final planning layer; the method selected from that research is intended to take their place.
-
-Three ways of executing it were
-implemented, chosen from the distance $d=\|(x^*,y^*)-(x,y)\|$ between the current and goal base
-positions:
-\begin{equation}
-    \text{execution}(d)=
-    \begin{cases}
-        \text{lift and arms only (MoveIt hybrid planning)}, & d<1\,\mathrm{cm}\ \text{and}\ |\Delta\psi|<1^\circ,\\
-        \text{one whole-body plan (MoveIt)}, & d\le 0.75\,\mathrm{m},\\
-        \text{Nav2 approach, then one whole-body plan}, & d>0.75\,\mathrm{m}.
-    \end{cases}
-    \label{eq:exec_rule}
-\end{equation}
-
-\paragraph{Whole-body planning group.}
-MoveIt normally plans for the arms and lift with the base fixed. A new planning group
-\texttt{whole\_body} adds the base as a planar virtual joint ($x$, $y$, $\theta$) from the
-\texttt{map} frame to \texttt{base\_footprint}, so OMPL (RRT-Connect~\cite{kuffner2000}) plans base,
-lift and both arms as one 18-dimensional motion and collision-checks the whole robot along it. The
-base is sampled only inside a box extending 0.5\,m beyond the start and goal positions. Since the head
-camera does not see low obstacles around the base, the occupied cells of the Nav2 map inside that box
-are added to the planning scene as boxes 0.05--0.45\,m high before each plan, and the base links are
-checked against these boxes; the lift, arms and head are checked against the octomap built from the
-head camera. The boxes stop below table height, so the arms can still reach over a table whose legs the
-map marks.
-
-\paragraph{Whole-body executor.}
-MoveIt can plan the virtual joint but cannot execute it, since no controller owns it. A dedicated
-executor runs the trajectory on one clock at 50\,Hz. The base reference
-$\mathbf{r}(t)=(x_r,y_r,\psi_r)$ is tracked with feed-forward velocity plus proportional correction,
-\begin{equation}
-    \mathbf{v}_{\mathrm{map}} = s\,\dot{\mathbf{r}}(t) + \mathbf{K}_p\left(\mathbf{r}(t)-\mathbf{x}_B\right),
-    \qquad
-    \mathbf{K}_p=\operatorname{diag}(1.5,1.5,1.5)\ \mathrm{s}^{-1},
-\end{equation}
-limited to 0.5\,m/s and 1\,rad/s, rotated into the base frame and sent as a velocity command. The
-arm and lift controllers receive the trajectory point 0.1\,s ahead on the same clock. If the base falls
-behind, the clock is slowed so that the arms wait for it:
-\begin{equation}
-    \dot t = s,\qquad
-    s=\operatorname{clip}\!\left(\frac{e_{\mathrm{stop}}-\|\mathbf{r}_{xy}(t)-\mathbf{x}_{B,xy}\|}{e_{\mathrm{stop}}-e_{\mathrm{slow}}},\ 0,\ 1\right),
-    \qquad e_{\mathrm{slow}}=0.05\,\mathrm{m},\ e_{\mathrm{stop}}=0.15\,\mathrm{m}.
-\end{equation}
-The goal succeeds when the base is within 2\,cm and 0.02\,rad of its final pose and every joint within
-0.05\,rad. This keeps the hands on the planned path even when the omni base, driven through wheel
-contact, lags its reference.
-
-\paragraph{Far goals.}
-For base goals beyond 0.75\,m, Nav2 first drives the base to an approach pose 0.5\,m from the goal
-with the goal's heading, choosing the closest point on that circle with 0.3\,m of free map around it.
-The whole-body plan then covers the last part.
-
-\paragraph{Lift and arms only.}
-When the base does not move, the lift and arms go to MoveIt's hybrid planning: a global planner
-(OMPL) plans the motion, and a local planner follows it at 10\,Hz and stops the arms if the octomap
-shows a new obstacle on the remaining path, after which the global planner replans. Several defects
-of the hybrid planning package had to be worked around (an empty start state in the global trajectory,
-a combined 15-joint trajectory that the per-arm controllers reject, and a crash after a failed replan).
-
-\begin{figure}[H]
-    \centering
-    \begin{tikzpicture}[
-        >=Stealth, font=\small,
-        box/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, text width=#1, inner sep=4pt,
-                    execute at begin node=\setlength{\baselineskip}{1.15em}},
-        box/.default=3.6cm]
-        \node[box=3.6cm, fill=blue!8] (ik) at (0,0) {Full-body IK\\(stacked DLS + null space)};
-        \node[box=3.0cm, fill=blue!8] (gui) at (-5.2,0) {Target GUI /\\drag in preview};
-        \node[box=3.0cm, fill=blue!8] (prev) at (5.2,0) {MuJoCo preview\\(expected outcome)};
-        \node[box=5.0cm, fill=orange!12] (dec) at (0,-2.1) {Execute: choose path from\\base distance $d$, Eq.~(\ref{eq:exec_rule})};
-        \node[box, fill=green!10] (hyb) at (-4.6,-4.2) {MoveIt hybrid planning\\(lift + arms)};
-        \node[box, fill=green!10] (wb) at (0,-4.2) {MoveIt plan, group \texttt{whole\_body}, + map boxes};
-        \node[box, fill=green!10] (nav) at (4.6,-4.2) {Nav2 approach\\to 0.5\,m from goal};
-        \node[box=5.2cm, fill=green!10] (exe) at (0,-6.2) {Whole-body executor\\(base \texttt{cmd\_vel} + arms on one clock)};
-        \node[box=6.0cm, fill=gray!10] (sim) at (0,-8.0) {Walkie in MuJoCo (\texttt{mujoco\_ros2\_control})};
-        \draw[->] (gui) -- (ik);
-        \draw[->] (ik) -- (prev);
-        \draw[->] (ik) -- (dec);
-        \draw[->] (dec.south west) -- node[above left, font=\scriptsize]{$d\approx0$} (hyb.north);
-        \draw[->] (dec) -- node[right, font=\scriptsize]{$d\le0.75$\,m} (wb);
-        \draw[->] (dec.south east) -- node[above right, font=\scriptsize]{$d>0.75$\,m} (nav.north);
-        \draw[->] (nav) -- node[above, font=\scriptsize]{then} (wb);
-        \draw[->] (wb) -- (exe);
-        \draw[->] (exe) -- (sim);
-        \draw[->] (hyb) |- (sim);
-        \draw[->, dashed] (sim.east) -| ([xshift=6mm]prev.east) |- node[pos=0.25, right, font=\scriptsize, align=left]{joint states,\\TF, map} (prev.east);
-    \end{tikzpicture}
-    \caption{\small{Integration of the full-body IK with MoveIt and Nav2 on the Walkie simulation.}}
-    \label{fig:pipeline}
 \end{figure}
 
 \subsection{Whole-Body Goals in the MoveIt Commander}
@@ -1184,7 +1096,7 @@ a combined 15-joint trajectory that the per-arm controllers reject, and a crash 
 
 % Sources: walkie-ros docs/migrations/07-whole-body-moveit.md:12-50 and docs/guides/manipulation.md:339-402,
 % 783-967, 1004-1220; whole_body_goal.hpp; whole_body_option.hpp:834-855, 1023-1180.
-The pipeline of Fig.~\ref{fig:pipeline} is the route of the \texttt{full\_body\_ik} tool. A second
+The tool of Section~\ref{sec:walkie} is one whole-body route. A second
 whole-body route was added to the robot's MoveIt commander (\texttt{openarm\_bimanual\_commander\_cpp}
 in \texttt{walkie-ros}), the C++ node that serves arm goals to the rest of the software. It is used by
 callers that send goals over ROS: the scripted bottle pick in simulation (Section~\ref{sec:pick}) and
@@ -1335,7 +1247,7 @@ fixed} (Section~\ref{sec:pick}). No whole-body goal of either route has run on t
         \wbcell Caller & \wbcell Interactive tool: targets set by sliders or dragging, preview, \textbf{Execute} & \wbcell ROS action goal: scripted pick, RViz hand target \\
         \wbcell Planning group & \wbcell\texttt{whole\_body}: base, lift, both arms (18 joints) & \wbcell\texttt{whole\_body\_left} or \texttt{\_right}: base, lift, one arm (11 joints); other arm still \\
         \wbcell Goal configuration & \wbcell One stacked DLS solution with a null-space pull to the current base pose; no collision model & \wbcell Arm alone first; otherwise up to 80 sampled base poses, collision-checked TRAC-IK at each, ranked by Eq.~(\ref{eq:wb_cost}) \\
-        \wbcell Base distance & \wbcell Rule of Eq.~(\ref{eq:exec_rule}); Nav2 approach beyond 0.75\,m & \wbcell No rule; base pose sampled near the target, longer drives left to the caller \\
+        \wbcell Base distance & \wbcell Nav2 approach beyond 0.75\,m & \wbcell No rule; base pose sampled near the target, longer drives left to the caller \\
         \wbcell Planner & \wbcell RRT-Connect, base box 0.5\,m & \wbcell RRT-Connect, up to five candidates, base box 0.3\,m, then 5\,m \\
         \wbcell Obstacles for the base & \wbcell Nav2 map cells as boxes; octomap for the upper body & \wbcell Octomap in \texttt{map} for the whole robot \\
         \wbcell Execution & \wbcell 50\,Hz executor; arms wait when the base lags & \wbcell\texttt{move\_group} and a base follower behind the Nav2 collision monitor; motion stopped when the base lags \\
@@ -1876,8 +1788,9 @@ ranking candidate base poses and grasps.
 The variants above are the methods under review; they address different weaknesses of the basic RRT
 (path quality, narrow passages, the choice of goal configuration, moving obstacles). Only one of them
 will be implemented, as a replacement for or an extension of the RRT-Connect planner currently used
-for the whole-body plan of Section~\ref{sec:walkie}. The choice will be based on which weakness
-limits Walkie most in the furnished room.
+for the whole-body plan of Section~\ref{sec:walkie}. The method has not been selected yet. It
+will be decided during the second semester, based on how well the candidates perform on the real
+robot.
 
 % Sources: manipulation.md:951-967 ("What the weights cannot do"), 1587-1607; whole_body_goal.hpp:152-167;
 % whole_body_option.hpp:1106-1146; 07-whole-body-moveit.md:247-278.
@@ -1894,7 +1807,9 @@ solution that passes a whole-robot collision check. In a planning-only benchmark
 It narrows the goal set rather than widening it, since the planner receives one goal configuration
 instead of the goal region.
 
-\pending{The selected method, its implementation and its results.}
+The path-planning method has therefore not been selected. It will be chosen during the second
+semester, after the candidates have been compared on the real Walkie, and its implementation and
+results will be reported then.
 
 % ============================================================
 \section{Real-Robot Experiments}
@@ -1986,7 +1901,7 @@ The implementation and evaluation of the selected VLA models are ongoing. Furthe
             with the sequential baseline; no whole-body motion on the robot &
             Sections~\ref{sec:ik_bench}, \ref{sec:exec_eval}, \ref{sec:commander_results},
             \ref{sec:pick}, \ref{sec:real} \\
-        O5. VLA branch & Completed Experimental design. Verification phase on simulation is in progress. &
+        O5. VLA branch (stretch) & Completed Experimental design. Verification phase on simulation is in progress. &
             Section~\ref{sec:vla} \\
         \bottomrule
     \end{tabular}
@@ -2064,8 +1979,8 @@ least 3\,m away with collisions counted (G1, G2) and the accuracy measurements (
 baseline on the same trials (G5); select and implement the path-planning method
 (Section~\ref{sec:planning}); and repeat the trials on the real robot (G3). On the robot, whole-body
 motion first needs a lift driver that follows the trajectory's timing and accepts a cancel, and a
-software emergency stop. The stretch objects (G6) follow only if the core goals are met. The VLA
-branch continues in parallel (G7).
+software emergency stop. The stretch objects (G6) and the VLA branch (G7) follow only if the core
+goals are met.
 
 % ============================================================
 \section{Conclusion}
@@ -2075,26 +1990,23 @@ This report defines the project by one main objective: Walkie should act as one 
 system that travels at least 3\,m through a furnished room, avoids every obstacle and grasps and lifts
 an object, with the base, the lift and the arm coordinated in the final approach. The objective is
 measured by navigate-and-grasp trials on a fixed object set from the RoboCup@Home Known Objects, with
-the four common objects and bags as the committed scope, against explicit success-rate, collision and
-accuracy targets and against the sequential drive-then-reach approach. Deformable objects and laundry
-are left to a separate VLA branch.
+the four common objects as the committed scope, against explicit success-rate, collision and
+accuracy targets and against the sequential drive-then-reach approach. A VLA branch is kept as a
+stretch goal outside the main topic.
 
 The components of the whole-body branch are built and tested in simulation. A whole-body IK solver
-was developed from the pseudoinverse to a stacked damped least-squares solve with joint-limit damping
-and null-space posture and base tasks, validated on 200 random targets, and transferred to the full
-Walkie simulation with kinematics taken from the robot description. Its solutions are executed as a
-single whole-body MoveIt plan with a dedicated executor, which executed every test solution with the
-base within 2\,mm and the hands within 14\,mm of their targets. The robot's MoveIt commander plans the
-base, the lift and one arm as one group: it tries the arm and the lift alone first, and otherwise
-samples base poses, solves each with TRAC-IK and plans the cheapest usable candidates. In simulated
-demonstrations, these goals moved the base by about 1\,m, with a largest hand error of 13.3--21.7\,mm
-per run. A scripted pick on this route lifted a water bottle from the kitchen table of a simulated
-room in 13 of 17 runs of an earlier version and 3 of 6 runs with stricter checks, using the bottle's
-ground-truth pose. A GraspNet-1Billion server that produces grasp and pre-grasp poses is implemented.
+was developed from the pseudoinverse to a stacked damped least-squares solve with null-space posture
+and base tasks, and transferred to the full Walkie simulation with kinematics taken from the robot
+description. Its solutions are executed as one whole-body MoveIt plan, with the base ending within
+millimetres and the hands within about 1.5\,cm of their targets. The robot's MoveIt commander plans the
+base, the lift and one arm as one group, moving the base only when the arm cannot reach alone; in
+simulation it moved the base by about 1\,m to reach targets beyond the arm's reach. A scripted pick on
+this route lifted a water bottle from a kitchen table in most simulated runs, using the bottle's
+ground-truth pose, and a GraspNet-1Billion server that produces grasp poses is implemented.
 
 The navigate-and-grasp trials on the object set, the connection of GraspNet to the pick, the
 comparison with the sequential baseline, the path-planning layer, whole-body validation on the real
-robot and the VLA branch remain, and will be reported against the evaluation goals of
+robot remain, and will be reported against the evaluation goals of
 Section~\ref{sec:eval_goals}.
 
 \clearpage

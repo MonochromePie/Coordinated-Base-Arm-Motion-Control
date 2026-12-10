@@ -28,7 +28,6 @@
             \vidlink{https://youtu.be/Kn5jznpRHcw}{youtu.be/Kn5jznpRHcw} \\
         V6 & Weighted rest pose, no posture term and null-space rest posture on the benchmark targets
             (Fig.~\ref{fig:nullspace}) & \vidlink{https://youtu.be/3rgqf_vf3_w}{youtu.be/3rgqf\_vf3\_w} \\
-        V7 & Full-body IK tool on the Walkie simulation: preview and whole-body execution & \tbcinline \\
         \bottomrule
     \end{tabular}
     \caption{\small{Videos referenced in this report.}}
@@ -205,7 +204,7 @@ The pick runs once per launch; restart the launch to put the bottle back on the 
         \toprule
         Parameter & Value \\
         \midrule
-        Whole-body radius, Eq.~(\ref{eq:exec_rule}) & 0.75 m \\
+        Whole-body radius (farther goals: Nav2 approach first) & 0.75 m \\
         Nav2 approach distance / free-space clearance & 0.5 m / 0.3 m \\
         Base sampling box margin around start and goal & 0.5 m \\
         Map obstacle boxes (height) & 0.05--0.45 m \\
