@@ -140,16 +140,15 @@ and otherwise samples base poses, solves each with IK and ranks them by a weight
 simulated demonstrations of the sampled route it moved the base by about 1\,m to reach targets beyond
 the arm's reach, with a largest hand error of 13.3--21.7\,mm per run. A scripted pick built on this
 route lifted a water bottle from a kitchen table in a simulated reconstruction of a real room in 13 of
-17 runs of an earlier version and 3 of 6 runs with stricter checks, both recorded before the
-full-body goal was added. Grasp poses for the object set are to come from a GraspNet-1Billion grasp
-server, which is implemented but not yet connected to the whole-body pick. On the real Walkie, 163 of
-195 whole-body goals of the commander succeeded between 21 and 27 November 2026, and in the 117
-successful goals that moved the base it ended a median of 5\,mm from its planned pose, by the robot's
-own localisation. Picks run through the team's task agent with these goals lifted a bottle or a cup in
-19 of the 35 attempts that passed the skill's checks (a further 30 calls were refused by those checks),
-with fixed grasp settings per object label rather than GraspNet. No object of the core set has yet been picked on the real robot. The navigate-and-grasp
-trials on the core object set, their comparison with the sequential approach and the path-planning
-layer are in progress.
+17 runs of an earlier version and 3 of 6 runs with stricter checks, both before the full-body goal
+was added. Grasp poses are to come from a GraspNet-1Billion server, built but not yet connected to the
+pick. On the real Walkie, 163 of 195 whole-body goals of the commander succeeded between 21 and 27
+November 2026; in the 117 successful goals that moved the base, it ended a median of 5\,mm from its
+planned pose, by the robot's own localisation. Picks with these goals through the team's task agent
+lifted a bottle or a cup in 19 of the 35 attempts that passed the skill's checks (30 more calls were
+refused and 9 cancelled), with fixed grasp settings per object label. No core object has yet been
+picked on the real robot. Navigate-and-grasp trials on the core set, their comparison with the
+sequential approach and the path-planning layer are in progress.
 
 \clearpage
 \tableofcontents
@@ -1135,13 +1134,13 @@ this route, and Table~\ref{tab:pipelines} compares it with the route of the tool
         box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, text width=#1, inner sep=4pt,
                     execute at begin node=\setlength{\baselineskip}{1.15em}},
         box/.default=7.8cm]
-        \node[box, fill=blue!8] (arm) at (-1.4,0) {Arm alone, base held: DLS, then TRAC-IK\\(seeds: current state, \texttt{rest\_pose})};
-        \node[box=2.9cm, fill=green!10] (fix) at (5.4,0) {Plan \texttt{*\_arm\_lift}\\(\emph{base fixed})};
+        \node[box, fill=blue!8] (arm) at (-1.4,0.4) {Arm alone, base held: DLS, then TRAC-IK\\(seeds: current state, \texttt{rest\_pose})};
+        \node[box=2.9cm, fill=green!10] (fix) at (5.4,0.4) {Plan \texttt{*\_arm\_lift}\\(\emph{base fixed})};
         \node[box, fill=blue!8] (samp) at (-1.4,-1.6) {Full-body DLS goal, else sample base poses\\(four tiers of 40, in view first, by base cost)};
         \node[box, fill=blue!8] (ik) at (-1.4,-3.2) {TRAC-IK at each pose (seed \texttt{rest\_pose}),\\joint-limit and whole-robot collision check};
         \node[box, fill=blue!8] (rank) at (-1.4,-4.8) {Rank by weighted cost, Eq.~(\ref{eq:wb_cost}):\\hold up to 8, plan the cheapest first};
         \node[box, fill=green!10] (plan) at (-1.4,-6.4) {RRT-Connect, base box 0.3\,m, then 5\,m;\\heading-seam adapter};
-        \node[box=8.4cm, fill=green!10] (mg) at (0,-8.0) {\texttt{move\_group} executes one trajectory for base, lift and arm};
+        \node[box=9.8cm, fill=green!10] (mg) at (0,-8.0) {\texttt{move\_group} executes one trajectory for base, lift and arm};
         \node[box=2.8cm, fill=green!10] (ctl) at (-3.8,-9.8) {Lift and arm\\controllers};
         \node[box=3.4cm, fill=green!10] (fol) at (0.5,-9.8) {Base follower\\(feed-forward + P,\\jerk-limited ramp)};
         \node[box=2.6cm, fill=orange!12] (cm) at (4.8,-9.8) {Nav2 collision\\monitor};
@@ -1153,7 +1152,9 @@ this route, and Table~\ref{tab:pipelines} compares it with the route of the tool
         \draw[->] (ik) -- (rank);
         \draw[->] (rank) -- (plan);
         \draw[->, dashed] (plan.west) -- ++(-0.4,0) |- node[pos=0.25, left, font=\scriptsize, align=right]{fails:\\next; 5 in\\view, then\\5 others} (rank.west);
-        \draw[->] (samp.east) -- ++(0.5,0) |- node[pos=0.25, right, font=\scriptsize, align=left]{DLS goal\\usable} (plan.east);
+        \draw[->, dashed] ([xshift=-1.0cm]fix.south) -- ++(0,-0.45) -| node[pos=0.2, above, font=\scriptsize]{plan fails} ([xshift=2.8cm]samp.north);
+        \draw[->] ([yshift=-1.5mm]samp.east) -- ++(0.5,0) |- node[pos=0.2, right, font=\scriptsize, align=left]{DLS goal\\usable} ([yshift=1.5mm]plan.east);
+        \draw[->, dashed] ([yshift=-1.5mm]plan.east) -- ++(2.0,0) |- node[pos=0.15, left, font=\scriptsize, align=right]{DLS plan\\fails} ([yshift=1.5mm]samp.east);
         \draw[->] (plan) -- (plan |- mg.north);
         \draw[->] (fix.south) |- (mg.east);
         \draw[->] (mg.south -| ctl) -- (ctl);
@@ -1169,8 +1170,8 @@ this route, and Table~\ref{tab:pipelines} compares it with the route of the tool
     base poses are sampled, solved with IK and ranked by a weighted motion cost, and the cheapest is
     planned as one MoveIt trajectory. An arm-alone or DLS goal that fails to plan falls through to the
     next stage. The base part runs through the base follower and the Nav2 collision
-    monitor. Solid arrows carry goals and commands; dashed arrows carry stops, monitor state and the
-    measured base pose.}}
+    monitor. Solid arrows carry goals and commands; dashed arrows carry fallbacks, stops, monitor state
+    and the measured base pose.}}
     \label{fig:commander_pipeline}
 \end{figure}
 
@@ -1665,11 +1666,11 @@ The script does not use perception: it reads the bottle's pose as the world file
 ground truth. It opens the right gripper, drives with Nav2 to a stand-off pose facing north and tucks
 the left arm. It then sends the pre-grasp pose to \texttt{whole\_body\_right}. The approach of 0.10\,m
 and the lift of 0.10\,m are Cartesian paths of \texttt{right\_arm\_lift}, and the hand then holds the
-bottle for 5\,s. The script has no clearing move and does not send the arms home. A pick passes when the hand is at its target, the finger gap lies
-inside the grasp band and the head camera's depth image shows the bottle gone from its place. A pick
-whose camera check cannot decide is \emph{inconclusive}. The gripper controller stalls on the bottle
-and reports the close as failed, so the hold is judged from the grasp flag and the finger gap, which
-settled at 0.013--0.014\,m. Table~\ref{tab:pick_scripted} lists the documented runs.
+bottle for 5\,s. The script has no clearing move and does not send the arms home. A pick passes when the hand is at its target, the position of
+one finger lies inside the grasp band and the head camera's depth image shows the bottle gone from its
+place. A pick whose camera check cannot decide is \emph{inconclusive}. The gripper controller stalls
+on the bottle and reports the close as failed, so the hold is judged from the grasp flag and the
+finger position, which settled at 0.013--0.014\,m open. Table~\ref{tab:pick_scripted} lists the documented runs.
 
 \begin{table}[H]
     \centering
@@ -1728,7 +1729,7 @@ a loaded machine, it took 166--219\,s, with one outlier of 481\,s.
     \caption{\small{Head-camera views of a scripted bottle pick in the Chulapat~14 kitchen, from a later run
     of the script that is not counted in Table~\ref{tab:pick_scripted}. The pre-grasp was reported
     \emph{base fixed}. The hand ended 10.7\,mm from the pre-grasp pose and 12.6\,mm from the grasp pose,
-    the gripper held the bottle with a 13.3\,mm finger gap, and the hand rose 97\,mm. In (b) the bottle
+    the gripper held the bottle with its finger 13.3\,mm open, and the hand rose 97\,mm. In (b) the bottle
     has left its place on the table, and its cap shows in the gripper at the bottom of the image.}}
     \label{fig:pick_frames}
 \end{figure}
@@ -1973,7 +1974,7 @@ Between 21 and 27 November 2026, the commander's whole-body goals ran on the rea
 the stage in which the base, the lift and an arm move together. The goals came from hand targets set
 in RViz and from the task agent's \texttt{pick\_object} skill. Of 195 reach requests that ended in
 success or failure, 163 succeeded (Figure~\ref{fig:real}a, Table~\ref{tab:app_real_reaches}); three
-more were cancelled by their caller. In 46 of the successes the arm and the lift reached the target with the
+more were cancelled by their caller, and goals the commander rejected on receipt are not counted. In 46 of the successes the arm and the lift reached the target with the
 base fixed. In 111 the base moved to a sampled pose, with a median planned base travel of 0.39\,m on
 21 November and 0.52\,m on 22 November, and at most 3.37\,m. In 6, a full-body DLS goal
 moved the base, the lift and the arm together. This goal, deployed on 23 November, is tried before the
@@ -2147,8 +2148,8 @@ rejects colliding IK solutions and compares up to eight base poses, but it keeps
 TRAC-IK~\cite{tracik} solution per base pose, so it explores the goal set only through the base.
 Since 23 November, a full-body DLS goal, which solves the base, the lift and the arm together, is tried
 before the sampled poses; it is rejected when the target ends more than 0.61\,rad off the head
-camera's axis. On the robot it led to 6 successful goals and was rejected 28 times, 19 of them for that view limit, and
-in simulation it was rejected in all six base-moving scenes of the Chulapat~14 room.
+camera's axis. On the robot it was planned 7 times, and 6 of those goals succeeded; it was rejected
+before planning 28 times, 19 of them for that view limit. In simulation it was rejected in all six base-moving scenes of the Chulapat~14 room.
 When the collision monitor stopped the base in simulation, the whole motion missed its 0.5\,s stop
 target in four of seven runs, by up to 0.09\,s of simulated time, on the lift or the arm; the base
 met it every time. In the scripted pick, the commander once reported success with the base fixed
@@ -2162,7 +2163,7 @@ settings per object label, so grasp generation has not been part of any pick. On
 whole-body goals failed: the base follower aborted 14, mostly because the base did not move under its
 commands, and 18 failed in planning. On the first day an arm hit objects and the hardware emergency
 stop was pressed. The commander's grasp check found an object in 18 of 19 closes after a successful arm-only reach, but
-in only 3 of 7 after a reach with a sampled base pose. Finally, the comparison with the sequential baseline (G5) has not been
+in only 3 of 7 after a successful reach with a sampled base pose. Finally, the comparison with the sequential baseline (G5) has not been
 run, so the whole-body route has not yet been shown to perform better than it.
 
 \paragraph{Remaining work.}
