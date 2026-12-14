@@ -1,9 +1,10 @@
 # Coordinated-Base-Arm-Motion-Control
+
 Capstone Project: Coordinated base–arm grasp planning for mobile manipulators, comparing classical whole-body control with Vision-Language-Action approaches on the Walkie platform.
 
 ## Setup
 
-uv setup, if don't have uv, good luck
+uv setup, if don't have uv, good luck and something
 
 ```bash
 uv sync
@@ -11,14 +12,14 @@ uv sync
 
 ## Repo layout
 
-| Path | What it is |
-|---|---|
+| Path                           | What it is                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | [run_ik_gui.py](run_ik_gui.py) | **Bimanual IK demo**: MuJoCo viewer + Tkinter target GUI, IK drives both arms (and optionally the base) |
-| [benchmark/](benchmark/) | `run_benchmark.py`: numbers and plots comparing every IK version → `benchmark/results/` |
-| [ik_sim/](ik_sim/) | `run_ik_sim.py`: any IK version on any test scenario, played back in MuJoCo → `ik_sim/results/` |
-| [walker_robot/](walker_robot/) | The IK library (`IK/`, `bimanual_ik.py`), the IK versions + scenarios, sim helpers, `legacy/` |
-| [simulation/](simulation/) | MuJoCo models (MJCF) and meshes |
-| [report/](report/) | LaTeX reports (proposal, progress reports, final draft), see [Reports](#reports-latex) |
+| [benchmark/](benchmark/)       | `run_benchmark.py`: numbers and plots comparing every IK version → `benchmark/results/`                 |
+| [ik_sim/](ik_sim/)             | `run_ik_sim.py`: any IK version on any test scenario, played back in MuJoCo → `ik_sim/results/`         |
+| [walker_robot/](walker_robot/) | The IK library (`IK/`, `bimanual_ik.py`), the IK versions + scenarios, sim helpers, `legacy/`           |
+| [simulation/](simulation/)     | MuJoCo models (MJCF) and meshes                                                                         |
+| [report/](report/)             | LaTeX reports (proposal, progress reports, final draft), see [Reports](#reports-latex)                  |
 
 ## Running (from the repo root)
 
@@ -54,16 +55,16 @@ The reports are in `report/<name>/main.tex` and build with pdfLaTeX + BibTeX.
 
 The script uses `apt` on Ubuntu/Debian; it also handles `dnf`, `pacman` and Homebrew (MacTeX). On Ubuntu it installs:
 
-| apt package | Provides |
-|---|---|
-| `texlive-binaries` | `pdflatex`, `bibtex` |
-| `texlive-base` | `amssymb` |
-| `texlive-latex-base` | `amsmath`, `fontenc`, `inputenc`, `geometry`, `graphicx`, `hyperref` |
-| `texlive-latex-recommended` | `booktabs`, `float`, `setspace`, `subcaption`, `xcolor` |
-| `texlive-latex-extra` | `enumitem`, `titlesec` |
-| `texlive-science` | `algorithm`, `algpseudocode` |
-| `texlive-pictures` | `tikz` |
-| `lmodern` | Latin Modern fonts |
+| apt package                 | Provides                                                             |
+| --------------------------- | -------------------------------------------------------------------- |
+| `texlive-binaries`          | `pdflatex`, `bibtex`                                                 |
+| `texlive-base`              | `amssymb`                                                            |
+| `texlive-latex-base`        | `amsmath`, `fontenc`, `inputenc`, `geometry`, `graphicx`, `hyperref` |
+| `texlive-latex-recommended` | `booktabs`, `float`, `setspace`, `subcaption`, `xcolor`              |
+| `texlive-latex-extra`       | `enumitem`, `titlesec`                                               |
+| `texlive-science`           | `algorithm`, `algpseudocode`                                         |
+| `texlive-pictures`          | `tikz`                                                               |
+| `lmodern`                   | Latin Modern fonts                                                   |
 
 Manual install on Ubuntu:
 
@@ -93,4 +94,3 @@ report/<name>/
 ```
 
 `\graphicspath{{figures/}{images/}}` is set in every `main.tex`, so `\includegraphics{name.png}` needs no folder prefix.
-
