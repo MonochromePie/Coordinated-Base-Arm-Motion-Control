@@ -3,6 +3,8 @@ Capstone Project: Coordinated base–arm grasp planning for mobile manipulators,
 
 ## Setup
 
+Tawan is awesome!
+
 uv setup, if don't have uv, good luck
 
 ```bash
